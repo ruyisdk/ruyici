@@ -19,21 +19,21 @@ RUYI = ruyi_plugin_rev(1)
 load("ruyi-build://lib/drivers.star", "ctng_invocation")
 
 # Per-host build characteristics. ``triplet`` is the Canadian-cross
-# CT_HOST value (empty for native builds); ``suffix`` is the
-# ruyi-canonicalized ``<os>-<arch>`` component of the result tarball
-# name; ``container`` selects between the containerized Linux path and
-# the native macOS path.
+# CT_HOST value (empty for native builds); ``suffix`` is the optional
+# suffix of the result tarball name should it differ from the canonical
+# Ruyi ``host``; ``container`` selects between the containerized Linux path
+# and the native macOS path.
 _HOSTS = {
-    "x86_64": {"triplet": "", "suffix": "linux-x86_64", "container": True},
-    "aarch64": {"triplet": "aarch64-linux-gnu", "suffix": "linux-aarch64", "container": True},
-    "riscv64": {"triplet": "riscv64-linux-gnu", "suffix": "linux-riscv64", "container": True},
-    "darwin-aarch64": {"triplet": "", "suffix": "darwin-aarch64", "container": False},
+    "linux-x86_64": {"triplet": "", "suffix": None, "container": True},
+    "linux-aarch64": {"triplet": "aarch64-linux-gnu", "suffix": None, "container": True},
+    "linux-riscv64": {"triplet": "riscv64-linux-gnu", "suffix": None, "container": True},
+    "darwin-aarch64": {"triplet": "", "suffix": None, "container": False},
 }
 
 # Linux hosts build in the unified container on the amd64 CI box and are
 # always enabled; macOS builds must run on the Apple Silicon rig and are
 # opt-in per recipe.
-_DEFAULT_HOSTS = ["x86_64", "aarch64", "riscv64"]
+_DEFAULT_HOSTS = ["linux-x86_64", "linux-aarch64", "linux-riscv64"]
 
 
 def ctng_toolchain(data, hosts = None):
@@ -49,9 +49,8 @@ def ctng_toolchain(data, hosts = None):
       the seed's pkgversion-derived name
     * ``datestamp`` (optional) — required iff ``tarball_name`` is set
 
-    ``hosts`` defaults to the containerized Linux hosts
-    (``["x86_64", "aarch64", "riscv64"]``); pass an explicit list to opt
-    into additional hosts such as ``"darwin-aarch64"``.
+    ``hosts`` defaults to the containerized Linux hosts; pass an explicit
+    list to opt into additional hosts such as ``darwin-aarch64``.
 
     Recognized build parameters (``ruyi admin build-package -v``):
 
@@ -80,12 +79,15 @@ def ctng_toolchain(data, hosts = None):
         def _make_build(_host = h, _spec = spec, _globs = globs):
             def build(ctx):
                 builder_tag = ctx.var("builder_tag", default = "")
+                suffix = _spec.get("suffix", None)
+                if not suffix:
+                    suffix = _host
                 return ctng_invocation(
                     ctx,
                     defconfig_path = ctx.repo_path(defconfig_rel),
                     artifact_globs = _globs,
                     host_triplet = _spec["triplet"],
-                    host_suffix = _spec["suffix"],
+                    host_suffix = suffix,
                     tarball_name = tarball_name,
                     datestamp = datestamp,
                     builder_tag = builder_tag if builder_tag else None,

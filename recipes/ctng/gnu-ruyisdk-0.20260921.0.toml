@@ -1,5 +1,5 @@
 # Artifact glob patterns produced by ct-ng CT_TARBALL_RESULT for
-# gnu-ruyisdk 0.20260625.0. Result tarballs are named
+# gnu-ruyisdk 0.20260921.0. Result tarballs are named
 # "gnu-ruyisdk-<datestamp>.<os>-<arch>.tar.*"; the inner scripts render
 # the CT_TARBALL_RESULT_FILENAME override from tarball_name, datestamp
 # and the per-host suffix.
@@ -8,18 +8,18 @@
 # natively, arm64/riscv64 as Canadian crosses); darwin-aarch64 builds
 # natively on the Apple Silicon rig without a container.
 
-defconfig = "recipes/ctng/gnu-ruyisdk-0.20260625.0.defconfig.in"
+defconfig = "recipes/ctng/gnu-ruyisdk-0.20260921.0.defconfig.in"
 tarball_name = "gnu-ruyisdk"
-datestamp = "20260625"
+datestamp = "20260921"
 
-[artifacts.x86_64]
-globs = ["gnu-ruyisdk-20260625.linux-x86_64.tar.*"]
+[artifacts.linux-x86_64]
+globs = ["gnu-ruyisdk-20260921.linux-x86_64.tar.*"]
 
-[artifacts.aarch64]
-globs = ["gnu-ruyisdk-20260625.linux-aarch64.tar.*"]
+[artifacts.linux-aarch64]
+globs = ["gnu-ruyisdk-20260921.linux-aarch64.tar.*"]
 
-[artifacts.riscv64]
-globs = ["gnu-ruyisdk-20260625.linux-riscv64.tar.*"]
+[artifacts.linux-riscv64]
+globs = ["gnu-ruyisdk-20260921.linux-riscv64.tar.*"]
 
 [artifacts.darwin-aarch64]
-globs = ["gnu-ruyisdk-20260625.darwin-aarch64.tar.*"]
+globs = ["gnu-ruyisdk-20260921.darwin-aarch64.tar.*"]
