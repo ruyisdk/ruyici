@@ -3,6 +3,19 @@
 set -e
 
 : "${USE_MEM:=true}"
+: "${DESTDIR_NAME:=}"
+: "${ARTIFACT_NAME:=}"
+: "${SOURCE_EPOCH:=}"
+
+if [[ -n $ARTIFACT_NAME ]]; then
+    case "$ARTIFACT_NAME" in
+    *.tar.zst) ;;
+    *)
+        echo "ruyi-package-git-repo-inner: ARTIFACT_NAME must end with .tar.zst" >&2
+        exit 1
+        ;;
+    esac
+fi
 
 get_repo_commit_time() {
     TZ=UTC0 git log -1 --format='tformat:%cd' --date='format:%Y-%m-%dT%H:%M:%SZ'
@@ -54,9 +67,11 @@ main() {
         pushd src
             [[ -n $commit ]] && git checkout "$commit"
             commit_hash="$(git rev-parse HEAD)"
-            SOURCE_EPOCH="$(get_repo_commit_time)"
+            if [[ -z $SOURCE_EPOCH ]]; then
+                SOURCE_EPOCH="$(get_repo_commit_time)"
+            fi
             export SOURCE_EPOCH
-            rm -rf .git
+            find . -name .git -prune -exec rm -rf {} +
 
             # set all file timestamps to $SOURCE_EPOCH
             # we need to call touch with -h because some projects *ship*
@@ -64,16 +79,27 @@ main() {
             find . -exec touch -hmd "$SOURCE_EPOCH" '{}' '+'
         popd
 
-        basename="$(basename "$url")"
-        basename="${basename%.git}"
-        destdir="$basename-$commit_hash"
+        if [[ -n $DESTDIR_NAME ]]; then
+            destdir="$DESTDIR_NAME"
+        else
+            basename="$(basename "$url")"
+            basename="${basename%.git}"
+            destdir="$basename-$commit_hash"
+        fi
         mv src "$destdir"
 
-        reproducible_tar -cvf "/out/${destdir}.src.tar" "$destdir"
+        if [[ -n $ARTIFACT_NAME ]]; then
+            artifact="$ARTIFACT_NAME"
+        else
+            artifact="$destdir.src.tar.zst"
+        fi
+
+        tmp_tar="/out/${artifact%.tar.zst}.tar"
+        reproducible_tar -cvf "$tmp_tar" "$destdir"
         # The end artifact may not be exactly reproducible, but the tarball
         # is. We can revert to simple gzip if reproducibility of the end
         # artifact is really important.
-        zstd -19 -T0 --rsyncable --rm "/out/${destdir}.src.tar"
+        zstd -19 -T0 --rsyncable --rm -f "$tmp_tar" -o "/out/$artifact"
     popd
 }
 

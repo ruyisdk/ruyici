@@ -1,8 +1,18 @@
 #!/bin/bash
 
-MY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# usage: ruyi-package-git-repo <git-url> [branch-or-tag] [commit]
+#
+# Optional environment:
+#   DESTDIR_NAME   override the archive's top-level directory name
+#   ARTIFACT_NAME  override the output tarball name (must end in .tar.zst)
+#   SOURCE_EPOCH   override the mtime used for all archive members
+#   USE_MEM=false  use /tmp instead of the /tmp/mem tmpfs
+#   RUYI_BUILDER_TAG=... override the builder image tag
 
-source "$MY_DIR"/containers/_image_tag_base.sh
+MY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$MY_DIR/.." && pwd)"
+
+source "$REPO_ROOT"/containers/_image_tag_base.sh
 
 if [[ -z $RUYI_BUILDER_TAG ]]; then
 	RUYI_BUILDER_TAG="$(image_tag_pkgbuilder unified amd64)"
@@ -19,18 +29,32 @@ ensure_dir() {
 }
 
 main() {
-	ensure_dir "$MY_DIR/out"
+	ensure_dir "$REPO_ROOT/out"
 
 	# assume /tmp is tmpfs for now
 	TMP_MEM_DIR="$(mktemp -d)"
+	trap 'rm -rf "$TMP_MEM_DIR"' EXIT
 
 	local docker_args=(
 		--rm
-		-ti
-		-v "$MY_DIR/out":/out
+		--user "$(id -u):$(id -g)"
+		-v "$REPO_ROOT/out":/out
 		-v "$MY_DIR/ruyi-package-git-repo-inner":/usr/local/bin/ruyi-package-git-repo-inner:ro
 		-v "$TMP_MEM_DIR":/tmp/mem
 	)
+
+	# Keep the old interactive behaviour when run from a terminal, but do
+	# not fail when driven by CI or another script.
+	if [[ -t 0 && -t 1 ]]; then
+		docker_args+=( -ti )
+	fi
+
+	local var
+	for var in DESTDIR_NAME SOURCE_EPOCH ARTIFACT_NAME USE_MEM; do
+		if [[ -n ${!var:-} ]]; then
+			docker_args+=( -e "$var=${!var}" )
+		fi
+	done
 
 	docker_args+=(
 		"${RUYI_BUILDER_TAG}"
