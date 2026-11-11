@@ -51,6 +51,7 @@ main() {
 
     clone_args=(
         --recurse-submodules
+        --shallow-submodules
         "$url"
     )
 
