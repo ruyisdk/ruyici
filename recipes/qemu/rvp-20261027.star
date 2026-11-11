@@ -3,19 +3,15 @@
 # Source: https://github.com/ruyisdk/qemu tag P-Ver0.6, commit
 # f89c735013913a6ff30372151a7b04d3833208ed.
 #
-# The source tarball is a reproducible snapshot of that tag with submodules:
+# The RuyiSDK datestamp is the HEAD commit time (2026-10-27).
 #
-#     git clone --depth 1 --recurse-submodules --shallow-submodules \
-#         --branch P-Ver0.6 https://github.com/ruyisdk/qemu.git \
-#         qemu-11.1.0-rvp-gf89c73501391
-#     find qemu-11.1.0-rvp-gf89c73501391 -name .git -prune -exec rm -rf {} +
-#     tar --sort=name --format=posix \
-#         --pax-option='exthdr.name=%d/PaxHeaders/%f' \
-#         --pax-option='delete=atime,delete=ctime' \
-#         --clamp-mtime --mtime='2026-10-27T07:52:48Z' \
-#         --numeric-owner --owner=0 --group=0 \
-#         -cf - qemu-11.1.0-rvp-gf89c73501391 | \
-#       zstd -19 -T0 -o qemu-11.1.0-rvp-gf89c73501391.tar.zst
+# Regenerate the source snapshot with:
+#
+#     DESTDIR_NAME=qemu-11.1.0-rvp-gf89c73501391 \
+#     SOURCE_EPOCH=2026-10-27T07:32:45Z \
+#     ARTIFACT_NAME=qemu-11.1.0-rvp-gf89c73501391.tar.zst \
+#     ./scripts/ruyi-package-git-repo \
+#         https://github.com/ruyisdk/qemu.git P-Ver0.6
 #
 # Upload the result to https://mirror.iscas.ac.cn/ruyisdk/dist/.
 
