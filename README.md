@@ -26,9 +26,15 @@ ruyi admin build-package ./recipes/llvm/upstream-20250915.star \
 anything. `-n <name>` restricts execution to one scheduled build
 (e.g. `-n x86_64` for the gnu-upstream matrix).
 
-All active drivers are built through recipes. The superseded
-`ruyi-build-*` shell wrappers have been moved under [`legacy/`](./legacy/)
-and remain only for manual debugging.
+All drivers are built through recipes; the legacy `ruyi-build-*` shell
+wrappers have been removed. To rebuild an archival or experimental ct-ng
+defconfig that has no dedicated recipe (such as those under
+`toolchain-configs/`), point the ad-hoc recipe at it:
+
+```sh
+ruyi admin build-package recipes/ctng/adhoc.star \
+    -v defconfig=toolchain-configs/gnu-plct-xthead/host-amd64.defconfig
+```
 
 ## Contributing
 
