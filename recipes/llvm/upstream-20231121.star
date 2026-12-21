@@ -5,9 +5,7 @@
 
 RUYI = ruyi_plugin_rev(1)
 
-load("ruyi-build://lib/drivers.star", "llvm_invocation")
-
-_HOSTS = ["x86_64", "aarch64", "riscv64"]
+load("ruyi-build://recipes/llvm/llvm.star", "llvm_build")
 
 _PV = "17.0.5"
 _CONFIG = {
@@ -17,21 +15,5 @@ _CONFIG = {
     "SRC_URI": "https://github.com/llvm/llvm-project/releases/download/llvmorg-%s/llvm-project-%s.src.tar.xz" % (_PV, _PV),
 }
 
-
-def _make_build(host):
-    def build(ctx):
-        src = ctx.var("src", default = "")
-        builder_tag = ctx.var("builder_tag", default = "")
-        return llvm_invocation(
-            ctx,
-            config = _CONFIG,
-            arch = host,
-            src_tarball = src if src else None,
-            builder_tag = builder_tag if builder_tag else None,
-        )
-
-    return build
-
-
-for _host in _HOSTS:
-    RUYI.build.schedule_build(_make_build(_host), name = _host)
+for name, fn in llvm_build(_CONFIG).items():
+    RUYI.build.schedule_build(fn, name = name)

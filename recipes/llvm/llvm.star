@@ -1,18 +1,32 @@
-# Per-driver Starlark helpers.
+# Common backbone for versioned llvm build recipes.
 #
-# Each ``*_invocation`` function encapsulates the mounts and inner-binary
-# argv for one legacy ``ruyi-build-*`` outer script.
+# Usage from a thin stub:
+#
+#     RUYI = ruyi_plugin_rev(1)
+#     load("ruyi-build://recipes/llvm/llvm.star", "llvm_build")
+#
+#     _CONFIG = { ... }
+#     for name, fn in llvm_build(_CONFIG).items():
+#         RUYI.build.schedule_build(fn, name = name)
+#
+# ``llvm_build`` returns a ``{arch: build_function}`` dict from the
+# inline config dict.  The stub is responsible for scheduling the
+# builds -- the backbone is a pure helper with no side effects.
 #
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
 # ``ctx.repo_path(...)``; this is important for directories such as
 # ``work/`` which are commonly symlinked to a tmpfs. Paths that genuinely
-# must live inside the project (the inner scripts and config files) are
-# passed in already resolved by the recipe.
+# must live inside the project (the inner script) are passed in already
+# resolved by the recipe.
+
+RUYI = ruyi_plugin_rev(1)
 
 load("ruyi-build://lib/docker.star", "docker_run")
 load("ruyi-build://lib/images.star", "pkgbuilder_image_tag")
 load("ruyi-build://lib/paths.star", "repo_host_path")
+
+_HOSTS = ["x86_64", "aarch64", "riscv64"]
 
 
 def llvm_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
@@ -86,3 +100,37 @@ def llvm_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
         cwd = ctx.repo_root,
         produces = [ctx.artifact(glob = artifact_glob)],
     )
+
+
+def llvm_build(data, hosts = None):
+    """Return a ``{arch: build_function}`` dict for an llvm build.
+
+    ``data`` is the inline config dict defined by the stub.  Expected
+    keys match the ``llvm_invocation`` required config: ``P``, ``PV``,
+    ``RUYI_DATESTAMP``, ``SRC_URI``.  ``TAR_STRIP_COMPONENTS`` and the
+    vendor-string keys are optional.
+
+    ``hosts`` defaults to x86_64, aarch64 and riscv64.
+    """
+    if hosts == None:
+        hosts = list(_HOSTS)
+
+    builds = {}
+    for h in hosts:
+        def _make_build(_host = h):
+            def build(ctx):
+                src = ctx.var("src", default = "")
+                builder_tag = ctx.var("builder_tag", default = "")
+                return llvm_invocation(
+                    ctx,
+                    config = data,
+                    arch = _host,
+                    src_tarball = src if src else None,
+                    builder_tag = builder_tag if builder_tag else None,
+                )
+
+            return build
+
+        builds[h] = _make_build()
+
+    return builds
