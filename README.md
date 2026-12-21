@@ -8,33 +8,25 @@ of the official RuyiSDK software repository.
 
 ## Building packages
 
-Packages whose build has been migrated to the
-[`ruyi admin build-package`](./ruyi/docs/build-recipes-design.md) workflow
-are driven by recipes under [`recipes/`](./recipes/). Each recipe is a
-small Starlark file that declares one or more scheduled builds:
-
-```
-ruyi admin build-package ./recipes/ctng/gnu-upstream.star
-ruyi admin build-package ./recipes/qemu/upstream-20250908.star \
-    -v src=/path/to/qemu-10.0.4.tar.xz
-ruyi admin build-package ./recipes/llvm/upstream-20250915.star
-ruyi admin build-package ./recipes/llvm/upstream-20250915.star \
-    -v src=/path/to/llvm-project-21.1.1.src.tar.xz
-```
-
-`--dry-run` prints the rendered `docker run` argv without executing
-anything. `-n <name>` restricts execution to one scheduled build
-(e.g. `-n x86_64` for the gnu-upstream matrix).
-
-All drivers are built through recipes; the legacy `ruyi-build-*` shell
-wrappers have been removed. To rebuild an archival or experimental ct-ng
-defconfig that has no dedicated recipe (such as those under
-`toolchain-configs/`), point the ad-hoc recipe at it:
+Builds are driven by recipes under [`recipes/`](./recipes/), one
+subdirectory per package. Each recipe is a small Starlark file that
+declares one or more scheduled builds, run with `ruyi admin
+build-package`:
 
 ```sh
-ruyi admin build-package recipes/ctng/adhoc.star \
-    -v defconfig=toolchain-configs/gnu-plct-xthead/host-amd64.defconfig
+ruyi admin build-package recipes/qemu/upstream-20250908.star \
+    -v src=/path/to/qemu-10.0.4.tar.xz
 ```
+
+Flags:
+
+- `--dry-run` prints the rendered `docker run` argv without executing
+  anything.
+- `-n <name>` runs only the named scheduled build (e.g. `-n riscv64`).
+- `-v KEY=VALUE` sets a build variable (repeatable).
+
+Each package documents its recipes, scheduled build names and variables
+in its own `recipes/<package>/README.md`.
 
 ## Contributing
 
