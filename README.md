@@ -24,15 +24,11 @@ ruyi admin build-package ./recipes/llvm/upstream-20250915.star \
 
 `--dry-run` prints the rendered `docker run` argv without executing
 anything. `-n <name>` restricts execution to one scheduled build
-(e.g. `-n x86_64` for the gnu-upstream matrix). See
-[`docs/build-recipe-migration-roadmap.md`](./docs/build-recipe-migration-roadmap.md)
-for the per-driver migration status.
+(e.g. `-n x86_64` for the gnu-upstream matrix).
 
-Drivers that have not been migrated yet are still invoked via the
-`ruyi-build-*` shell wrappers at the repo root; see their individual
-usage lines. Wrappers that have been superseded by a recipe have been
-moved under [`legacy/`](./legacy/) and remain only for manual
-debugging.
+All active drivers are built through recipes. The superseded
+`ruyi-build-*` shell wrappers have been moved under [`legacy/`](./legacy/)
+and remain only for manual debugging.
 
 ## Contributing
 
