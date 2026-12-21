@@ -43,6 +43,10 @@ for name, fn in ctng_toolchain(data, hosts = hosts).items():
     RUYI.build.schedule_build(fn, name = name)
 ```
 
+Provisioning the macOS rig (case-sensitive volume, a locally built
+ct-ng, the GNU userland) is non-trivial; see
+[`macos-build-setup.md`](./macos-build-setup.md).
+
 
 ## Build variables (`-v KEY=VALUE`)
 
