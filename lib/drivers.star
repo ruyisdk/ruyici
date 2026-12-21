@@ -14,6 +14,23 @@ load("ruyi-build://lib/docker.star", "docker_run")
 load("ruyi-build://lib/images.star", "pkgbuilder_image_tag")
 load("ruyi-build://lib/paths.star", "repo_host_path")
 
+# Gitignore-style paths to keep out of the ABI scan of ct-ng result
+# tarballs. The target sysroot and the split debug tree are not part of
+# the shipped host toolchain's ABI surface, and the GCC-internal
+# target libraries under lib/gcc/.../lib*/ are target objects rather
+# than host binaries.
+_CTNG_ABI_SCAN_EXCLUDES = [
+    "sysroot/",
+    "debug-root/",
+    "**/lib/gcc/**/lib*/",
+]
+
+# The qemu "system" flavor ships a share/ tree of firmware blobs and
+# data files that carry no host ABI surface worth scanning.
+_QEMU_SYSTEM_ABI_SCAN_EXCLUDES = [
+    "share",
+]
+
 
 def ctng_invocation(
         ctx,
@@ -92,7 +109,10 @@ def ctng_invocation(
             ],
             cwd = ctx.repo_root,
             env = env,
-            produces = [ctx.artifact(glob = g) for g in artifact_globs],
+            produces = [
+                ctx.artifact(glob = g, exclude = _CTNG_ABI_SCAN_EXCLUDES)
+                for g in artifact_globs
+            ],
         )
 
     image = builder_tag if builder_tag else pkgbuilder_image_tag("unified", "amd64")
@@ -118,7 +138,10 @@ def ctng_invocation(
             argv = ["ruyi-build-ctng-inner", "/tmp/seed.defconfig"],
         ),
         cwd = ctx.repo_root,
-        produces = [ctx.artifact(glob = g) for g in artifact_globs],
+        produces = [
+            ctx.artifact(glob = g, exclude = _CTNG_ABI_SCAN_EXCLUDES)
+            for g in artifact_globs
+        ],
     )
 
 
@@ -184,6 +207,7 @@ def qemu_invocation(
     if flavor in ("both", "system"):
         produces.append(ctx.artifact(
             glob = "qemu-system-riscv-%s-*.linux-%s.tar.zst" % (build_flavor, arch),
+            exclude = _QEMU_SYSTEM_ABI_SCAN_EXCLUDES,
         ))
     if flavor in ("both", "user"):
         produces.append(ctx.artifact(
