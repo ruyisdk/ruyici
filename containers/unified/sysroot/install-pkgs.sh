@@ -137,6 +137,10 @@ make_pkg_config_wrapper() {
 #!/bin/bash
 [[ -n \$PKG_CONFIG_LIBDIR ]] && exec pkg-config "\$@"
 
+# Prefix the sysroot onto every -I/-L path emitted from the target .pc
+# files, so they resolve inside the foreign rootfs instead of the
+# builder's own /usr.
+export PKG_CONFIG_SYSROOT_DIR="${sysroot}"
 PKG_CONFIG_LIBDIR="${sysroot}/usr/local/${host}/lib/pkgconfig"
 # For a native build we would also want to append /usr/local/lib/pkgconfig
 # at this point; but this is a cross-building script, so don't
