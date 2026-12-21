@@ -25,6 +25,25 @@ Scheduled builds (versioned recipes): `linux-x86_64`, `linux-aarch64`,
 box (amd64 natively, the others as Canadian crosses). `adhoc.star`
 schedules a single `adhoc` build.
 
+### macOS builds
+
+A `darwin-aarch64` host is defined in each versioned recipe's `.toml`,
+but it is **not** scheduled by default. macOS toolchains cannot be
+cross-built from another OS — they build natively on an Apple Silicon
+rig, directly on the host (no container, via the `-darwin` inner script)
+and write to a case-sensitive `build_volume`. Since packagers and CI
+nodes are overwhelmingly Linux, the default host set is Linux-only.
+
+To build it, run on macOS and pass an explicit host list that includes
+`darwin-aarch64` to `ctng_toolchain` in the recipe stub, e.g.:
+
+```python
+hosts = ["darwin-aarch64"]
+for name, fn in ctng_toolchain(data, hosts = hosts).items():
+    RUYI.build.schedule_build(fn, name = name)
+```
+
+
 ## Build variables (`-v KEY=VALUE`)
 
 | variable | default | applies to | meaning |
