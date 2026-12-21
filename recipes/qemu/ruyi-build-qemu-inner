@@ -44,22 +44,21 @@ done
 : "${TAR_STRIP_COMPONENTS:=1}"
 : "${USE_MEM:=true}"
 
+# The cross sysroot directories in the unified image follow the docker
+# platform naming (arm64/riscv64), not the ruyi-canonical arch ($ARCH).
 case "$ARCH" in
 x86_64)
     # we're compiling natively on the x86_64 builder
     CROSS_COMPILE_PREFIX=""
+    CROSS_SYSROOT=""
     ;;
 aarch64)
     CROSS_COMPILE_PREFIX="aarch64-linux-gnu-"
-
-    # workaround broken sysroot logic in unified image 20250915
-    #export PKG_CONFIG_LIBDIR=/sysroot/$ARCH/usr/local/lib/aarch64-linux-gnu/pkgconfig:/sysroot/$ARCH/usr/local/aarch64-linux-gnu/lib/pkgconfig:/sysroot/$ARCH/usr/local/share/pkgconfig:/sysroot/$ARCH/usr/lib/aarch64-linux-gnu/pkgconfig:/sysroot/$ARCH/usr/aarch64-linux-gnu/lib/pkgconfig:/sysroot/$ARCH/usr/share/pkgconfig
+    CROSS_SYSROOT="/sysroot/arm64"
     ;;
 riscv64)
     CROSS_COMPILE_PREFIX="riscv64-linux-gnu-"
-
-    # workaround broken sysroot logic in unified image 20250915
-    #export PKG_CONFIG_LIBDIR=/sysroot/$ARCH/usr/local/lib/aarch64-linux-gnu/pkgconfig:/sysroot/$ARCH/usr/local/aarch64-linux-gnu/lib/pkgconfig:/sysroot/$ARCH/usr/local/share/pkgconfig:/sysroot/$ARCH/usr/lib/aarch64-linux-gnu/pkgconfig:/sysroot/$ARCH/usr/aarch64-linux-gnu/lib/pkgconfig:/sysroot/$ARCH/usr/share/pkgconfig
+    CROSS_SYSROOT="/sysroot/riscv64"
     ;;
 *)
     echo "invalid ARCH: choices are x86_64, aarch64 or riscv64" >&2
@@ -104,6 +103,20 @@ COMMON_CONFIG_ARGS=(
 
 if [[ -n $CROSS_COMPILE_PREFIX ]]; then
     COMMON_CONFIG_ARGS+=( --cross-prefix="$CROSS_COMPILE_PREFIX" )
+fi
+
+if [[ -n $CROSS_SYSROOT ]]; then
+    # Redirect both the cross toolchain and pkg-config at the foreign
+    # rootfs holding the target copies of glib, pixman and the other QEMU
+    # dependencies. Without --sysroot the cross gcc only searches its own
+    # multiarch tree, and without PKG_CONFIG_SYSROOT_DIR pkg-config emits
+    # -I/-L flags that are missing the sysroot prefix and resolve against
+    # the x86_64 builder's own /usr.
+    export PKG_CONFIG_SYSROOT_DIR="$CROSS_SYSROOT"
+    COMMON_CONFIG_ARGS+=(
+        --extra-cflags="--sysroot=$CROSS_SYSROOT"
+        --extra-ldflags="--sysroot=$CROSS_SYSROOT"
+    )
 fi
 
 # static-pie breaks the xthead qemu, because apparently too much TLS is used
