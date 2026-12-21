@@ -3,7 +3,7 @@
 # Usage from a thin stub:
 #
 #     RUYI = ruyi_plugin_rev(1)
-#     load("ruyi-build://recipes/qemu/qemu.star", "qemu_build")
+#     load("ruyi-build://recipes/qemu/_common.star", "qemu_build")
 #
 #     _CONFIG = { ... }
 #     for name, fn in qemu_build(_CONFIG).items():

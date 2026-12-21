@@ -3,7 +3,7 @@
 # Usage from a thin stub:
 #
 #     RUYI = ruyi_plugin_rev(1)
-#     load("ruyi-build://recipes/llvm/llvm.star", "llvm_build")
+#     load("ruyi-build://recipes/llvm/_common.star", "llvm_build")
 #
 #     _CONFIG = { ... }
 #     for name, fn in llvm_build(_CONFIG).items():

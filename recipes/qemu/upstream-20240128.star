@@ -7,7 +7,7 @@
 
 RUYI = ruyi_plugin_rev(1)
 
-load("ruyi-build://recipes/qemu/qemu.star", "qemu_build")
+load("ruyi-build://recipes/qemu/_common.star", "qemu_build")
 
 _PV = "8.2.0"
 _RUYI_DATESTAMP = "20240128"

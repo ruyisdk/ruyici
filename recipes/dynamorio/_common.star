@@ -1,16 +1,16 @@
-# Common backbone for versioned wlink build recipes.
+# Common backbone for versioned DynamoRIO build recipes.
 #
 # Usage from a thin stub:
 #
 #     RUYI = ruyi_plugin_rev(1)
-#     load("ruyi-build://recipes/wlink/wlink.star", "wlink_build")
+#     load("ruyi-build://recipes/dynamorio/_common.star", "dynamorio_build")
 #
 #     data = RUYI.load_toml(
-#         "ruyi-build-data://recipes/wlink/upstream-20250524.toml")
-#     for name, fn in wlink_build(data).items():
+#         "ruyi-build-data://recipes/dynamorio/upstream-20240914.toml")
+#     for name, fn in dynamorio_build(data).items():
 #         RUYI.build.schedule_build(fn, name = name)
 #
-# ``wlink_build`` returns a ``{arch: build_function}`` dict from the
+# ``dynamorio_build`` returns a ``{host: build_function}`` dict from the
 # TOML data.  The stub is responsible for loading the data and scheduling
 # the builds -- the backbone is a pure helper with no side effects.
 
@@ -27,31 +27,29 @@ load("ruyi-build://lib/paths.star", "repo_host_path")
 # must live inside the project (the inner script) are passed in already
 # resolved by the recipe.
 
-_HOSTS = ["aarch64", "riscv64", "x86_64"]
+_HOSTS = ["riscv64"]
 
 
-def wlink_invocation(ctx, config, arch, builder_tag = None):
-    """Plan a ``ruyi-build-wlink-inner`` run.
+def dynamorio_invocation(ctx, config, arch, builder_tag = None):
+    """Plan a ``ruyi-build-dynamorio-inner`` run.
 
-    Mirrors the mount set of the legacy ``ruyi-build-wlink`` wrapper:
-    ``out`` and ``work`` (rw), the inner script (ro). Uses the
-    ``rust-musl`` builder image instead of the ``unified`` one.
-    Configuration that the legacy wrapper supplied as command-line
-    arguments is passed as environment variables; ``config`` is a
-    dict of those variables and must carry at least:
+    Mirrors the mount set of the legacy ``ruyi-build-dynamorio``
+    wrapper: ``out`` and ``work`` (rw), the inner script (ro). Uses
+    ``--user root`` per the legacy wrapper (FIXME carried over).
+    Configuration that the legacy wrapper hardcoded in the inner
+    script is passed as environment variables; ``config`` is a dict
+    of those variables and must carry at least:
 
     ``P``, ``PV``, ``RUYI_DATESTAMP``, ``SRC_URI``, ``SRC_REF``.
 
-    ``arch`` must be ``aarch64``, ``riscv64``, or ``x86_64``.
-
     Artifact glob is derived from ``arch``:
 
-    ``wlink-*.linux-{arch}.tar.gz``
+    ``dynamorio-riscv-{PV}-ruyi.{RUYI_DATESTAMP}.linux-{arch}.tar.zst``
     """
 
-    if arch not in ("aarch64", "riscv64", "x86_64"):
+    if arch not in ("x86_64", "aarch64", "riscv64"):
         fail(
-            "wlink_invocation: arch must be aarch64, riscv64 or x86_64 "
+            "dynamorio_invocation: arch must be one of x86_64/aarch64/riscv64 "
             + "(got %r)" % arch,
         )
 
@@ -64,11 +62,15 @@ def wlink_invocation(ctx, config, arch, builder_tag = None):
     ]
     for k in _required:
         if k not in config:
-            fail("wlink_invocation: config is missing required key %r" % k)
+            fail("dynamorio_invocation: config is missing required key %r" % k)
 
-    image = builder_tag if builder_tag else pkgbuilder_image_tag("rust-musl", "amd64")
+    image = builder_tag if builder_tag else pkgbuilder_image_tag("unified", "amd64")
 
-    artifact_glob = "wlink-*.linux-%s.tar.gz" % arch
+    artifact_glob = "dynamorio-riscv-%s-ruyi.%s.linux-%s.tar.zst" % (
+        config["PV"],
+        config["RUYI_DATESTAMP"],
+        arch,
+    )
 
     return ctx.subprocess(
         argv = docker_run(
@@ -79,13 +81,14 @@ def wlink_invocation(ctx, config, arch, builder_tag = None):
             ],
             mounts_ro = [
                 (
-                    ctx.repo_path("recipes/wlink/ruyi-build-wlink-inner"),
-                    "/usr/local/bin/ruyi-build-wlink-inner",
+                    ctx.repo_path("recipes/dynamorio/ruyi-build-dynamorio-inner"),
+                    "/usr/local/bin/ruyi-build-dynamorio-inner",
                 ),
             ],
             env = config,
+            extra_docker_args = ["--user", "root"],
             argv = [
-                "ruyi-build-wlink-inner",
+                "ruyi-build-dynamorio-inner",
                 arch,
             ],
         ),
@@ -94,14 +97,14 @@ def wlink_invocation(ctx, config, arch, builder_tag = None):
     )
 
 
-def wlink_build(data, hosts = None):
-    """Return a ``{arch: build_function}`` dict for a wlink build.
+def dynamorio_build(data, hosts = None):
+    """Return a ``{host: build_function}`` dict for a DynamoRIO build.
 
     ``data`` is the TOML-dict loaded by the stub.  Expected keys
-    match the ``wlink_invocation`` required config: ``P``, ``PV``,
+    match the ``dynamorio_invocation`` required config: ``P``, ``PV``,
     ``RUYI_DATESTAMP``, ``SRC_URI``, ``SRC_REF``.
 
-    ``hosts`` defaults to aarch64, riscv64 and x86_64.
+    ``hosts`` defaults to riscv64-only.
     """
     if hosts == None:
         hosts = list(_HOSTS)
@@ -111,7 +114,7 @@ def wlink_build(data, hosts = None):
         def _make_build(_host = h):
             def build(ctx):
                 builder_tag = ctx.var("builder_tag", default = "")
-                return wlink_invocation(
+                return dynamorio_invocation(
                     ctx,
                     config = data,
                     arch = _host,

@@ -2,7 +2,7 @@
 
 RUYI = ruyi_plugin_rev(1)
 
-load("ruyi-build://recipes/dynamorio/dynamorio.star", "dynamorio_build")
+load("ruyi-build://recipes/dynamorio/_common.star", "dynamorio_build")
 
 data = RUYI.load_toml(
     "ruyi-build-data://recipes/dynamorio/upstream-20240914.toml",
