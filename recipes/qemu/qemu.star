@@ -1,0 +1,159 @@
+# Common backbone for versioned qemu build recipes.
+#
+# Usage from a thin stub:
+#
+#     RUYI = ruyi_plugin_rev(1)
+#     load("ruyi-build://recipes/qemu/qemu.star", "qemu_build")
+#
+#     _CONFIG = { ... }
+#     for name, fn in qemu_build(_CONFIG).items():
+#         RUYI.build.schedule_build(fn, name = name)
+#
+# ``qemu_build`` returns a ``{name: build_function}`` dict from the
+# inline config dict.  The scheduled name is derived as
+# ``qemu-<build_flavor>-<RUYI_DATESTAMP>``.  Unlike the host-multiplexed
+# backbones, qemu schedules a single build whose target ``arch`` and
+# ``flavor`` are chosen at build time via the ``arch`` and ``flavor``
+# user vars.  The stub is responsible for scheduling the builds -- the
+# backbone is a pure helper with no side effects.
+#
+# Host paths are deliberately assembled from ``ctx.repo_root`` as plain
+# strings (via ``repo_host_path``) rather than realpath-resolved through
+# ``ctx.repo_path(...)``; this is important for directories such as
+# ``work/`` which are commonly symlinked to a tmpfs. Paths that genuinely
+# must live inside the project (the inner script) are passed in already
+# resolved by the recipe.
+
+RUYI = ruyi_plugin_rev(1)
+
+load("ruyi-build://lib/docker.star", "docker_run")
+load("ruyi-build://lib/images.star", "pkgbuilder_image_tag")
+load("ruyi-build://lib/paths.star", "repo_host_path")
+
+# The qemu "system" flavor ships a share/ tree of firmware blobs and
+# data files that carry no host ABI surface worth scanning.
+_QEMU_SYSTEM_ABI_SCAN_EXCLUDES = [
+    "share",
+]
+
+
+def qemu_invocation(
+        ctx,
+        config,
+        arch,
+        flavor,
+        src_tarball = None,
+        builder_tag = None):
+    """Plan a ``ruyi-build-qemu-inner`` run.
+
+    Mirrors the mount set of the legacy ``ruyi-build-qemu`` wrapper:
+    ``out`` and ``work`` (rw), the inner script and the optional source
+    tarball (ro), and ``/tmp/mem`` as a real tmpfs. Configuration that
+    the legacy wrapper read from a sourced shell file is passed as
+    environment variables instead; ``config`` is a dict of those
+    variables and must carry at least:
+
+    ``build_flavor``, ``P``, ``PV``, ``RUYI_DATESTAMP``, ``srcfile``,
+    ``SRC_URI``, ``pkgversion``, ``USER_TARGETS``, ``SYSTEM_TARGETS``.
+
+    Additional optional keys such as ``TAR_STRIP_COMPONENTS`` and
+    ``USE_MEM`` may also be included and are passed through verbatim.
+
+    Artifact globs are derived from ``arch`` and ``flavor``:
+
+    * ``both`` or ``system`` -> ``qemu-system-riscv-<flavor>-*.linux-<arch>.tar.zst``
+    * ``both`` or ``user``   -> ``qemu-user-riscv-<flavor>-*.linux-<arch>.tar.zst``
+    """
+
+    if flavor not in ("both", "system", "user"):
+        fail("qemu_invocation: flavor must be one of both/system/user (got %r)" % flavor)
+
+    _required = [
+        "build_flavor",
+        "P",
+        "PV",
+        "RUYI_DATESTAMP",
+        "srcfile",
+        "SRC_URI",
+        "pkgversion",
+        "USER_TARGETS",
+        "SYSTEM_TARGETS",
+    ]
+    for k in _required:
+        if k not in config:
+            fail("qemu_invocation: config is missing required key %r" % k)
+
+    build_flavor = config["build_flavor"]
+    image = builder_tag if builder_tag else pkgbuilder_image_tag("unified", "amd64")
+
+    mounts_ro = [
+            (
+                ctx.repo_path("recipes/qemu/ruyi-build-qemu-inner"),
+                "/usr/local/bin/ruyi-build-qemu-inner",
+            ),
+    ]
+    if src_tarball:
+        mounts_ro.append((src_tarball, "/tmp/src.tar.xz"))
+
+    produces = []
+    if flavor in ("both", "system"):
+        produces.append(ctx.artifact(
+            glob = "qemu-system-riscv-%s-*.linux-%s.tar.zst" % (build_flavor, arch),
+            exclude = _QEMU_SYSTEM_ABI_SCAN_EXCLUDES,
+        ))
+    if flavor in ("both", "user"):
+        produces.append(ctx.artifact(
+            glob = "qemu-user-riscv-%s-*.linux-%s.tar.zst" % (build_flavor, arch),
+        ))
+
+    return ctx.subprocess(
+        argv = docker_run(
+            image = image,
+            mounts_rw = [
+                (repo_host_path(ctx, "out"), "/out"),
+                (repo_host_path(ctx, "work"), "/work"),
+            ],
+            mounts_ro = mounts_ro,
+            tmpfs = ["/tmp/mem"],
+            env = config,
+            argv = [
+                "ruyi-build-qemu-inner",
+                "",
+                arch,
+                flavor,
+            ],
+        ),
+        cwd = ctx.repo_root,
+        produces = produces,
+    )
+
+
+def qemu_build(data):
+    """Return a ``{name: build_function}`` dict for a qemu build.
+
+    ``data`` is the inline config dict defined by the stub.  Expected
+    keys match the ``qemu_invocation`` required config.  The scheduled
+    name is derived as ``qemu-<build_flavor>-<RUYI_DATESTAMP>``.
+
+    The build's target ``arch`` (default ``x86_64``) and ``flavor``
+    (default ``both``) are read from the user vars of the same name at
+    build time, as is the optional ``src`` source tarball.
+    """
+
+    name = "qemu-%s-%s" % (data["build_flavor"], data["RUYI_DATESTAMP"])
+
+    def build(ctx):
+        arch = ctx.var("arch", default = "x86_64")
+        flavor = ctx.var("flavor", default = "both")
+        src = ctx.var("src", default = "")
+        builder_tag = ctx.var("builder_tag", default = "")
+        return qemu_invocation(
+            ctx,
+            config = data,
+            arch = arch,
+            flavor = flavor,
+            src_tarball = src if src else None,
+            builder_tag = builder_tag if builder_tag else None,
+        )
+
+    return {name: build}

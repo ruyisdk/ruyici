@@ -17,7 +17,7 @@
 
 RUYI = ruyi_plugin_rev(1)
 
-load("ruyi-build://lib/drivers.star", "qemu_invocation")
+load("ruyi-build://recipes/qemu/qemu.star", "qemu_build")
 
 _PV = "11.1.0"
 _RUYI_DATESTAMP = "20261027"
@@ -39,21 +39,5 @@ _CONFIG = {
     "SYSTEM_TARGETS": "riscv32-softmmu,riscv64-softmmu",
 }
 
-
-def _build(ctx):
-    arch = ctx.var("arch", default = "x86_64")
-    flavor = ctx.var("flavor", default = "both")
-    src = ctx.var("src", default = "")
-    builder_tag = ctx.var("builder_tag", default = "")
-
-    return qemu_invocation(
-        ctx,
-        config = _CONFIG,
-        arch = arch,
-        flavor = flavor,
-        src_tarball = src if src else None,
-        builder_tag = builder_tag if builder_tag else None,
-    )
-
-
-RUYI.build.schedule_build(_build, name = "qemu-rvp-20261027")
+for name, fn in qemu_build(_CONFIG).items():
+    RUYI.build.schedule_build(fn, name = name)
