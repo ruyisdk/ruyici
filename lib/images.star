@@ -5,7 +5,7 @@
 # build-recipe workflow are in use.
 
 _UNIFIED_TAGS = {
-    "amd64": "ghcr.io/ruyisdk/ruyi-ci-pkgbuilder-unified:20260403",
+    "amd64": "ghcr.io/ruyisdk/ruyi-ci-pkgbuilder-unified:20261221",
 }
 
 _RUST_MUSL_TAGS = {
