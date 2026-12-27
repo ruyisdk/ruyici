@@ -55,7 +55,7 @@ def qemu_invocation(
     variables and must carry at least:
 
     ``build_flavor``, ``P``, ``PV``, ``RUYI_DATESTAMP``, ``srcfile``,
-    ``SRC_URI``, ``pkgversion``, ``USER_TARGETS``, ``SYSTEM_TARGETS``.
+    ``pkgversion``, ``USER_TARGETS``, ``SYSTEM_TARGETS``.
 
     Additional optional keys such as ``TAR_STRIP_COMPONENTS`` and
     ``USE_MEM`` may also be included and are passed through verbatim.
@@ -80,7 +80,6 @@ def qemu_invocation(
         "PV",
         "RUYI_DATESTAMP",
         "srcfile",
-        "SRC_URI",
         "pkgversion",
         "USER_TARGETS",
         "SYSTEM_TARGETS",
@@ -146,13 +145,17 @@ def qemu_build(data, source_atom = None):
     (default ``both``) are read from the user vars of the same name at
     build time.
 
-    When ``source_atom`` is given the build source is resolved by ruyi
-    core against the recipe's declared package index via
-    ``ctx.source(...)``; the resolved tarball is both mounted for the
-    inner script and declared to the runner so it is fetched and
-    verified beforehand.  Otherwise the optional ``src`` user var names a
-    local tarball to mount, falling back to the inner script's own
-    download of ``SRC_URI``.
+    The build source is resolved in this order:
+
+    * a local ``src`` user var, when given, names a tarball to mount
+      as-is (the override path for iterating on an unpublished tree);
+    * otherwise ``source_atom`` is resolved by ruyi core against the
+      recipe's declared package index via ``ctx.source(...)``, and the
+      resolved tarball is both mounted for the inner script and declared
+      to the runner so it is fetched and verified beforehand.
+
+    A recipe with neither a ``src`` override nor a ``source_atom`` has no
+    source to build and fails at plan time.
     """
 
     name = "qemu-%s-%s" % (data["build_flavor"], data["RUYI_DATESTAMP"])
@@ -163,25 +166,27 @@ def qemu_build(data, source_atom = None):
         builder_tag = ctx.var("builder_tag", default = "")
         builder_tag = builder_tag if builder_tag else None
 
-        if source_atom:
+        src_override = ctx.var("src", default = "")
+        if src_override:
+            src_tarball = src_override
+            sources = []
+        elif source_atom:
             src = ctx.source(source_atom)
-            return qemu_invocation(
-                ctx,
-                config = data,
-                arch = arch,
-                flavor = flavor,
-                src_tarball = src.path,
-                sources = [src],
-                builder_tag = builder_tag,
+            src_tarball = src.path
+            sources = [src]
+        else:
+            fail(
+                "qemu_build: no source to build; declare a source_atom in " +
+                "the recipe or pass -v src=/path/to/tarball",
             )
 
-        src = ctx.var("src", default = "")
         return qemu_invocation(
             ctx,
             config = data,
             arch = arch,
             flavor = flavor,
-            src_tarball = src if src else None,
+            src_tarball = src_tarball,
+            sources = sources,
             builder_tag = builder_tag,
         )
 

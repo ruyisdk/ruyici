@@ -9,11 +9,15 @@ set -e
 # recipe-driven path instead passes an empty string and supplies all
 # required variables via environment:
 #
-#     build_flavor P PV RUYI_DATESTAMP srcfile SRC_URI pkgversion
+#     build_flavor P PV RUYI_DATESTAMP srcfile pkgversion
 #     USER_TARGETS SYSTEM_TARGETS
 #
 # The optional variables TAR_STRIP_COMPONENTS and USE_MEM may also be
 # set through either mechanism.
+#
+# The source tree is supplied as a mounted tarball at /tmp/src.tar.xz;
+# the script does not download anything. The recipe resolves it from the
+# package index by default, or mounts a local tarball on request.
 CONFIG_FILE="$1"
 ARCH="${2:-x86_64}"
 build_variants="${3:-both}"
@@ -25,7 +29,6 @@ if [[ -n "$CONFIG_FILE" && -f "$CONFIG_FILE" ]]; then
     # PV="8.2.0"
     # RUYI_DATESTAMP=20240128
     # srcfile="${P}.tar.xz"
-    # SRC_URI="https://download.qemu.org/$srcfile"
     # pkgversion="RuyiSDK $RUYI_DATESTAMP"
     # USER_TARGETS="riscv32-linux-user,riscv64-linux-user"
     # SYSTEM_TARGETS="riscv32-softmmu,riscv64-softmmu"
@@ -33,7 +36,7 @@ if [[ -n "$CONFIG_FILE" && -f "$CONFIG_FILE" ]]; then
     source "$CONFIG_FILE"
 fi
 
-for v in build_flavor P PV RUYI_DATESTAMP srcfile SRC_URI pkgversion \
+for v in build_flavor P PV RUYI_DATESTAMP srcfile pkgversion \
          USER_TARGETS SYSTEM_TARGETS; do
     if [[ -z "${!v}" ]]; then
         echo "ruyi-build-qemu-inner: required variable \$$v is unset" >&2
@@ -150,12 +153,12 @@ QEMU_SYSTEM_CONFIG_ARGS=(
 )
 
 pushd "$TMP"
-    if [[ -e /tmp/src.tar.xz ]]; then
-        tar xf /tmp/src.tar.xz
-    else
-        wget -O "$srcfile" "$SRC_URI"
-        tar xf "$srcfile"
+    if [[ ! -e /tmp/src.tar.xz ]]; then
+        echo "ruyi-build-qemu-inner: no source at /tmp/src.tar.xz;" \
+             "the recipe must resolve or mount one" >&2
+        exit 1
     fi
+    tar xf /tmp/src.tar.xz
 popd
 
 SRC_DIR="${TMP}/${srcfile%.tar.*}"

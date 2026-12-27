@@ -20,7 +20,6 @@ _CONFIG = {
     "PV": _PV,
     "RUYI_DATESTAMP": _RUYI_DATESTAMP,
     "srcfile": _SRCFILE,
-    "SRC_URI": "https://download.qemu.org/%s" % _SRCFILE,
     "pkgversion": "RuyiSDK %s, Upstream-QEMU-v%s" % (_RUYI_DATESTAMP, _PV),
     "USER_TARGETS": "riscv32-linux-user,riscv64-linux-user",
     "SYSTEM_TARGETS": "riscv32-softmmu,riscv64-softmmu",

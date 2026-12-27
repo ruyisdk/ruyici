@@ -30,7 +30,6 @@ _CONFIG = {
     "PV": _PV,
     "RUYI_DATESTAMP": _RUYI_DATESTAMP,
     "srcfile": _SRCFILE,
-    "SRC_URI": "https://mirror.iscas.ac.cn/ruyisdk/dist/%s" % _SRCFILE,
     "pkgversion": "RuyiSDK %s, RuyiSDK-QEMU-v%s-RVP-v0.6" % (
         _RUYI_DATESTAMP,
         _PV,
