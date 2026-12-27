@@ -43,6 +43,7 @@ def qemu_invocation(
         arch,
         flavor,
         src_tarball = None,
+        sources = (),
         builder_tag = None):
     """Plan a ``ruyi-build-qemu-inner`` run.
 
@@ -58,6 +59,11 @@ def qemu_invocation(
 
     Additional optional keys such as ``TAR_STRIP_COMPONENTS`` and
     ``USE_MEM`` may also be included and are passed through verbatim.
+
+    When ``sources`` is given it is forwarded to ``ctx.subprocess`` so
+    the runner fetches and verifies each declared source before the
+    build; the caller is expected to also pass the resolved tarball path
+    as ``src_tarball`` so it gets mounted at ``/tmp/src.tar.xz``.
 
     Artifact globs are derived from ``arch`` and ``flavor``:
 
@@ -125,10 +131,11 @@ def qemu_invocation(
         ),
         cwd = ctx.repo_root,
         produces = produces,
+        sources = sources,
     )
 
 
-def qemu_build(data):
+def qemu_build(data, source_atom = None):
     """Return a ``{name: build_function}`` dict for a qemu build.
 
     ``data`` is the inline config dict defined by the stub.  Expected
@@ -137,7 +144,15 @@ def qemu_build(data):
 
     The build's target ``arch`` (default ``x86_64``) and ``flavor``
     (default ``both``) are read from the user vars of the same name at
-    build time, as is the optional ``src`` source tarball.
+    build time.
+
+    When ``source_atom`` is given the build source is resolved by ruyi
+    core against the recipe's declared package index via
+    ``ctx.source(...)``; the resolved tarball is both mounted for the
+    inner script and declared to the runner so it is fetched and
+    verified beforehand.  Otherwise the optional ``src`` user var names a
+    local tarball to mount, falling back to the inner script's own
+    download of ``SRC_URI``.
     """
 
     name = "qemu-%s-%s" % (data["build_flavor"], data["RUYI_DATESTAMP"])
@@ -145,15 +160,29 @@ def qemu_build(data):
     def build(ctx):
         arch = ctx.var("arch", default = "x86_64")
         flavor = ctx.var("flavor", default = "both")
-        src = ctx.var("src", default = "")
         builder_tag = ctx.var("builder_tag", default = "")
+        builder_tag = builder_tag if builder_tag else None
+
+        if source_atom:
+            src = ctx.source(source_atom)
+            return qemu_invocation(
+                ctx,
+                config = data,
+                arch = arch,
+                flavor = flavor,
+                src_tarball = src.path,
+                sources = [src],
+                builder_tag = builder_tag,
+            )
+
+        src = ctx.var("src", default = "")
         return qemu_invocation(
             ctx,
             config = data,
             arch = arch,
             flavor = flavor,
             src_tarball = src if src else None,
-            builder_tag = builder_tag if builder_tag else None,
+            builder_tag = builder_tag,
         )
 
     return {name: build}
