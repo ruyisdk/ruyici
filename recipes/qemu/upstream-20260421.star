@@ -21,5 +21,5 @@ _CONFIG = {
     "SYSTEM_TARGETS": "riscv32-softmmu,riscv64-softmmu",
 }
 
-for name, fn in qemu_build(_CONFIG).items():
+for name, fn in qemu_build(_CONFIG, source_atom = "source/qemu(==11.0.0)").items():
     RUYI.build.schedule_build(fn, name = name)

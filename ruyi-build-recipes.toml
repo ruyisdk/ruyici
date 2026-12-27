@@ -3,3 +3,11 @@ format = "v1"
 [project]
 name = "ruyici"
 output_dir = "out"
+
+# Package index consulted when a recipe resolves its source by atom via
+# ctx.source(...). Declared as a marker-relative local repo pinned as the
+# packages-index submodule, so source resolution stays reproducible and
+# isolated from any ambient user repo configuration.
+[[repos]]
+id = "packages-index"
+local = "packages-index"
