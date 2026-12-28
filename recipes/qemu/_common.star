@@ -9,13 +9,11 @@
 #     for name, fn in qemu_build(_CONFIG).items():
 #         RUYI.build.schedule_build(fn, name = name)
 #
-# ``qemu_build`` returns a ``{name: build_function}`` dict from the
-# inline config dict.  The scheduled name is derived as
-# ``qemu-<build_flavor>-<RUYI_DATESTAMP>``.  Unlike the host-multiplexed
-# backbones, qemu schedules a single build whose target ``arch`` and
-# ``flavor`` are chosen at build time via the ``arch`` and ``flavor``
-# user vars.  The stub is responsible for scheduling the builds -- the
-# backbone is a pure helper with no side effects.
+# ``qemu_build`` returns a ``{arch: build_function}`` dict from the
+# inline config dict.  One build is scheduled per supported host arch,
+# named after the arch.  The ``flavor`` user var is chosen at build time.
+# The stub is responsible for scheduling the builds -- the backbone is a
+# pure helper with no side effects.
 #
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
@@ -29,6 +27,8 @@ RUYI = ruyi_plugin_rev(1)
 load("ruyi-build://lib/docker.star", "docker_run")
 load("ruyi-build://lib/images.star", "pkgbuilder_image_tag")
 load("ruyi-build://lib/paths.star", "repo_host_path")
+
+_HOSTS = ["x86_64", "aarch64", "riscv64"]
 
 # The qemu "system" flavor ships a share/ tree of firmware blobs and
 # data files that carry no host ABI surface worth scanning.
@@ -71,6 +71,11 @@ def qemu_invocation(
     * ``both`` or ``user``   -> ``qemu-user-riscv-<flavor>-*.linux-<arch>.tar.zst``
     """
 
+    if arch not in _HOSTS:
+        fail(
+            "qemu_invocation: arch must be one of %s (got %r)" %
+            ("/".join(_HOSTS), arch),
+        )
     if flavor not in ("both", "system", "user"):
         fail("qemu_invocation: flavor must be one of both/system/user (got %r)" % flavor)
 
@@ -134,16 +139,14 @@ def qemu_invocation(
     )
 
 
-def qemu_build(data, source_atom = None):
-    """Return a ``{name: build_function}`` dict for a qemu build.
+def qemu_build(data, source_atom = None, hosts = None):
+    """Return a ``{arch: build_function}`` dict for a qemu build.
 
     ``data`` is the inline config dict defined by the stub.  Expected
-    keys match the ``qemu_invocation`` required config.  The scheduled
-    name is derived as ``qemu-<build_flavor>-<RUYI_DATESTAMP>``.
+    keys match the ``qemu_invocation`` required config.
 
-    The build's target ``arch`` (default ``x86_64``) and ``flavor``
-    (default ``both``) are read from the user vars of the same name at
-    build time.
+    The ``flavor`` user var (default ``both``) is read at build time.
+    One build is returned per host arch, named after the arch.
 
     The build source is resolved in this order:
 
@@ -156,38 +159,46 @@ def qemu_build(data, source_atom = None):
 
     A recipe with neither a ``src`` override nor a ``source_atom`` has no
     source to build and fails at plan time.
+
+    ``hosts`` defaults to x86_64, aarch64 and riscv64.
     """
+    if hosts == None:
+        hosts = list(_HOSTS)
 
-    name = "qemu-%s-%s" % (data["build_flavor"], data["RUYI_DATESTAMP"])
+    builds = {}
+    for h in hosts:
+        def _make_build(_arch = h):
+            def build(ctx):
+                flavor = ctx.var("flavor", default = "both")
+                builder_tag = ctx.var("builder_tag", default = "")
+                builder_tag = builder_tag if builder_tag else None
 
-    def build(ctx):
-        arch = ctx.var("arch", default = "x86_64")
-        flavor = ctx.var("flavor", default = "both")
-        builder_tag = ctx.var("builder_tag", default = "")
-        builder_tag = builder_tag if builder_tag else None
+                src_override = ctx.var("src", default = "")
+                if src_override:
+                    src_tarball = src_override
+                    sources = []
+                elif source_atom:
+                    src = ctx.source(source_atom)
+                    src_tarball = src.path
+                    sources = [src]
+                else:
+                    fail(
+                        "qemu_build: no source to build; declare a source_atom in " +
+                        "the recipe or pass -v src=/path/to/tarball",
+                    )
 
-        src_override = ctx.var("src", default = "")
-        if src_override:
-            src_tarball = src_override
-            sources = []
-        elif source_atom:
-            src = ctx.source(source_atom)
-            src_tarball = src.path
-            sources = [src]
-        else:
-            fail(
-                "qemu_build: no source to build; declare a source_atom in " +
-                "the recipe or pass -v src=/path/to/tarball",
-            )
+                return qemu_invocation(
+                    ctx,
+                    config = data,
+                    arch = _arch,
+                    flavor = flavor,
+                    src_tarball = src_tarball,
+                    sources = sources,
+                    builder_tag = builder_tag,
+                )
 
-        return qemu_invocation(
-            ctx,
-            config = data,
-            arch = arch,
-            flavor = flavor,
-            src_tarball = src_tarball,
-            sources = sources,
-            builder_tag = builder_tag,
-        )
+            return build
 
-    return {name: build}
+        builds[h] = _make_build()
+
+    return builds
