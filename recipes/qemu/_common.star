@@ -9,11 +9,12 @@
 #     for name, fn in qemu_build(_CONFIG).items():
 #         RUYI.build.schedule_build(fn, name = name)
 #
-# ``qemu_build`` returns a ``{arch: build_function}`` dict from the
-# inline config dict.  One build is scheduled per supported host arch,
-# named after the arch.  The ``flavor`` user var is chosen at build time.
-# The stub is responsible for scheduling the builds -- the backbone is a
-# pure helper with no side effects.
+# ``qemu_build`` returns a ``{host: build_function}`` dict from the
+# inline config dict.  One build is scheduled per supported host (an
+# ``<os>-<arch>`` combination such as ``linux-riscv64``), named after
+# the host.  The ``flavor`` user var is chosen at build time.  The stub
+# is responsible for scheduling the builds -- the backbone is a pure
+# helper with no side effects.
 #
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
@@ -28,7 +29,15 @@ load("ruyi-build://lib/docker.star", "docker_run")
 load("ruyi-build://lib/images.star", "pkgbuilder_image_tag")
 load("ruyi-build://lib/paths.star", "repo_host_path")
 
-_HOSTS = ["x86_64", "aarch64", "riscv64"]
+# Per-host build characteristics. ``host`` is the canonical Ruyi
+# ``<os>-<arch>`` combination; currently only Linux hosts are supported,
+# all of which build in the unified container on the amd64 CI box.
+_HOSTS = {
+    "linux-x86_64": {"os": "linux", "arch": "x86_64"},
+    "linux-aarch64": {"os": "linux", "arch": "aarch64"},
+    "linux-riscv64": {"os": "linux", "arch": "riscv64"},
+}
+_DEFAULT_HOSTS = ["linux-x86_64", "linux-aarch64", "linux-riscv64"]
 
 # The qemu "system" flavor ships a share/ tree of firmware blobs and
 # data files that carry no host ABI surface worth scanning.
@@ -40,12 +49,15 @@ _QEMU_SYSTEM_ABI_SCAN_EXCLUDES = [
 def qemu_invocation(
         ctx,
         config,
-        arch,
+        host,
         flavor,
         src_tarball = None,
         sources = (),
         builder_tag = None):
-    """Plan a ``ruyi-build-qemu-inner`` run.
+    """Plan a ``ruyi-build-qemu-inner`` run for ``host``.
+
+    ``host`` is a canonical Ruyi ``<os>-<arch>`` host such as
+    ``linux-riscv64``.
 
     Mirrors the mount set of the legacy ``ruyi-build-qemu`` wrapper:
     ``out`` and ``work`` (rw), the inner script and the optional source
@@ -65,17 +77,19 @@ def qemu_invocation(
     build; the caller is expected to also pass the resolved tarball path
     as ``src_tarball`` so it gets mounted at ``/tmp/src.tar.xz``.
 
-    Artifact globs are derived from ``arch`` and ``flavor``:
+    Artifact globs are derived from ``host`` and ``flavor``:
 
-    * ``both`` or ``system`` -> ``qemu-system-riscv-<flavor>-*.linux-<arch>.tar.zst``
-    * ``both`` or ``user``   -> ``qemu-user-riscv-<flavor>-*.linux-<arch>.tar.zst``
+    * ``both`` or ``system`` -> ``qemu-system-riscv-<flavor>-*.<host>.tar.zst``
+    * ``both`` or ``user``   -> ``qemu-user-riscv-<flavor>-*.<host>.tar.zst``
     """
 
-    if arch not in _HOSTS:
+    if host not in _HOSTS:
         fail(
-            "qemu_invocation: arch must be one of %s (got %r)" %
-            ("/".join(_HOSTS), arch),
+            "qemu_invocation: unknown host %r (known: %s)" %
+            (host, ", ".join(sorted(_HOSTS))),
         )
+    host_spec = _HOSTS[host]
+    arch = host_spec["arch"]
     if flavor not in ("both", "system", "user"):
         fail("qemu_invocation: flavor must be one of both/system/user (got %r)" % flavor)
 
@@ -108,12 +122,12 @@ def qemu_invocation(
     produces = []
     if flavor in ("both", "system"):
         produces.append(ctx.artifact(
-            glob = "qemu-system-riscv-%s-*.linux-%s.tar.zst" % (build_flavor, arch),
+            glob = "qemu-system-riscv-%s-*.%s.tar.zst" % (build_flavor, host),
             exclude = _QEMU_SYSTEM_ABI_SCAN_EXCLUDES,
         ))
     if flavor in ("both", "user"):
         produces.append(ctx.artifact(
-            glob = "qemu-user-riscv-%s-*.linux-%s.tar.zst" % (build_flavor, arch),
+            glob = "qemu-user-riscv-%s-*.%s.tar.zst" % (build_flavor, host),
         ))
 
     return ctx.subprocess(
@@ -140,13 +154,13 @@ def qemu_invocation(
 
 
 def qemu_build(data, source_atom = None, hosts = None):
-    """Return a ``{arch: build_function}`` dict for a qemu build.
+    """Return a ``{host: build_function}`` dict for a qemu build.
 
     ``data`` is the inline config dict defined by the stub.  Expected
     keys match the ``qemu_invocation`` required config.
 
     The ``flavor`` user var (default ``both``) is read at build time.
-    One build is returned per host arch, named after the arch.
+    One build is returned per host, named after the host.
 
     The build source is resolved in this order:
 
@@ -160,14 +174,21 @@ def qemu_build(data, source_atom = None, hosts = None):
     A recipe with neither a ``src`` override nor a ``source_atom`` has no
     source to build and fails at plan time.
 
-    ``hosts`` defaults to x86_64, aarch64 and riscv64.
+    ``hosts`` defaults to the supported Linux hosts:
+    ``linux-x86_64``, ``linux-aarch64`` and ``linux-riscv64``.
     """
     if hosts == None:
-        hosts = list(_HOSTS)
+        hosts = list(_DEFAULT_HOSTS)
 
     builds = {}
     for h in hosts:
-        def _make_build(_arch = h):
+        if h not in _HOSTS:
+            fail(
+                "qemu_build: unknown host %r (known: %s)" %
+                (h, ", ".join(sorted(_HOSTS))),
+            )
+
+        def _make_build(_host = h):
             def build(ctx):
                 flavor = ctx.var("flavor", default = "both")
                 builder_tag = ctx.var("builder_tag", default = "")
@@ -190,7 +211,7 @@ def qemu_build(data, source_atom = None, hosts = None):
                 return qemu_invocation(
                     ctx,
                     config = data,
-                    arch = _arch,
+                    host = _host,
                     flavor = flavor,
                     src_tarball = src_tarball,
                     sources = sources,

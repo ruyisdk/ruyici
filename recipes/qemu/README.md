@@ -12,7 +12,7 @@ no source argument:
 
 ```sh
 ruyi admin build-package recipes/qemu/upstream-20250908.star
-ruyi admin build-package recipes/qemu/upstream-20250908.star -n riscv64
+ruyi admin build-package recipes/qemu/upstream-20250908.star -n linux-riscv64
 ```
 
 To build an unpublished or locally modified tree, override the source
@@ -23,8 +23,8 @@ ruyi admin build-package recipes/qemu/upstream-20250908.star \
     -v src=/path/to/qemu-10.0.4.tar.xz
 ```
 
-Each recipe schedules one build per host arch: `x86_64`, `aarch64`,
-`riscv64`.
+Each recipe schedules one build per host: `linux-x86_64`,
+`linux-aarch64`, `linux-riscv64`.
 
 ## Build variables (`-v KEY=VALUE`)
 
