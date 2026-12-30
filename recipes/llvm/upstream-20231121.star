@@ -5,6 +5,7 @@
 
 RUYI = ruyi_plugin_rev(1)
 
+load("ruyi-build://lib/schedule.star", "schedule_builds")
 load("ruyi-build://recipes/llvm/_common.star", "llvm_build")
 
 _PV = "17.0.5"
@@ -15,5 +16,4 @@ _CONFIG = {
     "SRC_URI": "https://github.com/llvm/llvm-project/releases/download/llvmorg-%s/llvm-project-%s.src.tar.xz" % (_PV, _PV),
 }
 
-for name, fn in llvm_build(_CONFIG).items():
-    RUYI.build.schedule_build(fn, name = name)
+schedule_builds(RUYI, llvm_build(_CONFIG))

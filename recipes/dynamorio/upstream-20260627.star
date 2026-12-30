@@ -1,9 +1,9 @@
 RUYI = ruyi_plugin_rev(1)
 
+load("ruyi-build://lib/schedule.star", "schedule_builds")
 load("ruyi-build://recipes/dynamorio/_common.star", "dynamorio_build")
 
 data = RUYI.load_toml(
     "ruyi-build-data://recipes/dynamorio/upstream-20260627.toml",
 )
-for name, fn in dynamorio_build(data).items():
-    RUYI.build.schedule_build(fn, name = name)
+schedule_builds(RUYI, dynamorio_build(data))

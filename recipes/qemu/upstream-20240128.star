@@ -7,6 +7,7 @@
 
 RUYI = ruyi_plugin_rev(1)
 
+load("ruyi-build://lib/schedule.star", "schedule_builds")
 load("ruyi-build://recipes/qemu/_common.star", "qemu_build")
 
 _PV = "8.2.0"
@@ -25,5 +26,4 @@ _CONFIG = {
     "SYSTEM_TARGETS": "riscv32-softmmu,riscv64-softmmu",
 }
 
-for name, fn in qemu_build(_CONFIG, source_atom = "source/qemu(==8.2.0)").items():
-    RUYI.build.schedule_build(fn, name = name)
+schedule_builds(RUYI, qemu_build(_CONFIG, source_atom = "source/qemu(==8.2.0)"))

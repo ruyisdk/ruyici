@@ -5,6 +5,7 @@
 
 RUYI = ruyi_plugin_rev(1)
 
+load("ruyi-build://lib/schedule.star", "schedule_builds")
 load("ruyi-build://recipes/llvm/_common.star", "llvm_build")
 
 _PV = "17.0.6"
@@ -16,5 +17,4 @@ _CONFIG = {
     "TAR_STRIP_COMPONENTS": "2",
 }
 
-for name, fn in llvm_build(_CONFIG).items():
-    RUYI.build.schedule_build(fn, name = name)
+schedule_builds(RUYI, llvm_build(_CONFIG))

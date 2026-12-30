@@ -3,11 +3,11 @@
 # Usage from a thin stub:
 #
 #     RUYI = ruyi_plugin_rev(1)
+#     load("ruyi-build://lib/schedule.star", "schedule_builds")
 #     load("ruyi-build://recipes/qemu/_common.star", "qemu_build")
 #
 #     _CONFIG = { ... }
-#     for name, fn in qemu_build(_CONFIG).items():
-#         RUYI.build.schedule_build(fn, name = name)
+#     schedule_builds(RUYI, qemu_build(_CONFIG))
 #
 # ``qemu_build`` returns a ``{host: build_function}`` dict from the
 # inline config dict.  One build is scheduled per supported host (an

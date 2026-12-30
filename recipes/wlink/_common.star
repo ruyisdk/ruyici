@@ -3,12 +3,12 @@
 # Usage from a thin stub:
 #
 #     RUYI = ruyi_plugin_rev(1)
+#     load("ruyi-build://lib/schedule.star", "schedule_builds")
 #     load("ruyi-build://recipes/wlink/_common.star", "wlink_build")
 #
 #     data = RUYI.load_toml(
 #         "ruyi-build-data://recipes/wlink/upstream-20250524.toml")
-#     for name, fn in wlink_build(data).items():
-#         RUYI.build.schedule_build(fn, name = name)
+#     schedule_builds(RUYI, wlink_build(data))
 #
 # ``wlink_build`` returns a ``{arch: build_function}`` dict from the
 # TOML data.  The stub is responsible for loading the data and scheduling

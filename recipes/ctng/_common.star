@@ -3,12 +3,12 @@
 # Usage from a thin stub:
 #
 #     RUYI = ruyi_plugin_rev(1)
+#     load("ruyi-build://lib/schedule.star", "schedule_builds")
 #     load("ruyi-build://recipes/ctng/_common.star", "ctng_toolchain")
 #
 #     data = RUYI.load_toml(
 #         "ruyi-build-data://recipes/ctng/gnu-upstream-0.20260201.0.toml")
-#     for name, fn in ctng_toolchain(data).items():
-#         RUYI.build.schedule_build(fn, name = name)
+#     schedule_builds(RUYI, ctng_toolchain(data))
 #
 # ``ctng_toolchain`` returns a ``{host: build_function}`` dict from the
 # TOML data.  The stub is responsible for loading the data and scheduling

@@ -39,8 +39,7 @@ To build it, run on macOS and pass an explicit host list that includes
 
 ```python
 hosts = ["darwin-aarch64"]
-for name, fn in ctng_toolchain(data, hosts = hosts).items():
-    RUYI.build.schedule_build(fn, name = name)
+schedule_builds(RUYI, ctng_toolchain(data, hosts = hosts))
 ```
 
 Provisioning the macOS rig (case-sensitive volume, a locally built
