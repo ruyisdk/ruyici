@@ -29,7 +29,13 @@ load("ruyi-build://lib/paths.star", "repo_host_path")
 _HOSTS = ["x86_64", "aarch64", "riscv64"]
 
 
-def llvm_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
+def llvm_invocation(
+        ctx,
+        config,
+        arch,
+        src_tarball = None,
+        sources = (),
+        builder_tag = None):
     """Plan a ``ruyi-build-llvm-inner`` run.
 
     Mirrors the mount set of the legacy ``ruyi-build-llvm`` wrapper:
@@ -45,6 +51,11 @@ def llvm_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
     ``LLVM_VENDOR``, ``CLANG_VENDOR``, ``CLANG_REPOSITORY_STRING``, and
     ``BUG_REPORT_URL`` may also be included and are passed through
     verbatim.
+
+    When ``sources`` is given it is forwarded to ``ctx.subprocess`` so
+    the runner fetches and verifies each declared source before the
+    build; the caller is expected to also pass the resolved tarball path
+    as ``src_tarball`` so it gets mounted at ``/tmp/src.tar.xz``.
 
     Artifact glob is derived from ``arch``:
 
@@ -99,16 +110,28 @@ def llvm_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
         ),
         cwd = ctx.repo_root,
         produces = [ctx.artifact(glob = artifact_glob)],
+        sources = sources,
     )
 
 
-def llvm_build(data, hosts = None):
+def llvm_build(data, source_atom = None, hosts = None):
     """Return a ``{arch: build_function}`` dict for an llvm build.
 
     ``data`` is the inline config dict defined by the stub.  Expected
     keys match the ``llvm_invocation`` required config: ``P``, ``PV``,
     ``RUYI_DATESTAMP``, ``SRC_URI``.  ``TAR_STRIP_COMPONENTS`` and the
     vendor-string keys are optional.
+
+    The build source is resolved in this order:
+
+    * a local ``src`` user var, when given, names a tarball to mount
+      as-is (the override path for iterating on an unpublished tree);
+    * otherwise ``source_atom``, when given, is resolved by ruyi core
+      against the recipe's declared package index via
+      ``ctx.source(...)``, and the resolved tarball is both mounted for
+      the inner script and declared to the runner so it is fetched and
+      verified beforehand;
+    * otherwise the inner script falls back to downloading ``SRC_URI``.
 
     ``hosts`` defaults to x86_64, aarch64 and riscv64.
     """
@@ -119,14 +142,28 @@ def llvm_build(data, hosts = None):
     for h in hosts:
         def _make_build(_host = h):
             def build(ctx):
-                src = ctx.var("src", default = "")
                 builder_tag = ctx.var("builder_tag", default = "")
+                builder_tag = builder_tag if builder_tag else None
+
+                src_override = ctx.var("src", default = "")
+                if src_override:
+                    src_tarball = src_override
+                    sources = []
+                elif source_atom:
+                    src = ctx.source(source_atom)
+                    src_tarball = src.path
+                    sources = [src]
+                else:
+                    src_tarball = None
+                    sources = []
+
                 return llvm_invocation(
                     ctx,
                     config = data,
                     arch = _host,
-                    src_tarball = src if src else None,
-                    builder_tag = builder_tag if builder_tag else None,
+                    src_tarball = src_tarball,
+                    sources = sources,
+                    builder_tag = builder_tag,
                 )
 
             return build
