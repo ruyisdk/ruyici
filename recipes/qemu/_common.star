@@ -29,15 +29,11 @@ load("ruyi-build://lib/docker.star", "docker_run")
 load("ruyi-build://lib/images.star", "pkgbuilder_image_tag")
 load("ruyi-build://lib/paths.star", "repo_host_path")
 
-# Per-host build characteristics. ``host`` is the canonical Ruyi
-# ``<os>-<arch>`` combination; currently only Linux hosts are supported,
-# all of which build in the unified container on the amd64 CI box.
-_HOSTS = {
-    "linux-x86_64": {"os": "linux", "arch": "x86_64"},
-    "linux-aarch64": {"os": "linux", "arch": "aarch64"},
-    "linux-riscv64": {"os": "linux", "arch": "riscv64"},
-}
-_DEFAULT_HOSTS = ["linux-x86_64", "linux-aarch64", "linux-riscv64"]
+# Supported hosts. ``host`` is the canonical Ruyi ``<os>-<arch>``
+# combination; currently only Linux hosts are supported, all of which
+# build in the unified container on the amd64 CI box.
+_HOSTS = ["linux-x86_64", "linux-aarch64", "linux-riscv64"]
+_DEFAULT_HOSTS = list(_HOSTS)
 
 # The qemu "system" flavor ships a share/ tree of firmware blobs and
 # data files that carry no host ABI surface worth scanning.
@@ -88,8 +84,6 @@ def qemu_invocation(
             "qemu_invocation: unknown host %r (known: %s)" %
             (host, ", ".join(sorted(_HOSTS))),
         )
-    host_spec = _HOSTS[host]
-    arch = host_spec["arch"]
     if flavor not in ("both", "system", "user"):
         fail("qemu_invocation: flavor must be one of both/system/user (got %r)" % flavor)
 
@@ -143,7 +137,7 @@ def qemu_invocation(
             argv = [
                 "ruyi-build-qemu-inner",
                 "",
-                arch,
+                host,
                 flavor,
             ],
         ),

@@ -2,7 +2,7 @@
 
 set -e
 
-# usage: ruyi-build-qemu-inner <config|""> [arch] [both|user|system]
+# usage: ruyi-build-qemu-inner <config|""> [host] [both|user|system]
 #
 # If <config> is a non-empty path to an existing file, it is sourced for
 # backward compatibility with the legacy ruyi-build-qemu wrapper. The
@@ -19,7 +19,7 @@ set -e
 # the script does not download anything. The recipe resolves it from the
 # package index by default, or mounts a local tarball on request.
 CONFIG_FILE="$1"
-ARCH="${2:-x86_64}"
+HOST="${2:-linux-x86_64}"
 build_variants="${3:-both}"
 
 if [[ -n "$CONFIG_FILE" && -f "$CONFIG_FILE" ]]; then
@@ -48,23 +48,23 @@ done
 : "${USE_MEM:=true}"
 
 # The cross sysroot directories in the unified image follow the docker
-# platform naming (arm64/riscv64), not the ruyi-canonical arch ($ARCH).
-case "$ARCH" in
-x86_64)
+# platform naming (arm64/riscv64), not the ruyi-canonical arch.
+case "$HOST" in
+linux-x86_64)
     # we're compiling natively on the x86_64 builder
     CROSS_COMPILE_PREFIX=""
     CROSS_SYSROOT=""
     ;;
-aarch64)
+linux-aarch64)
     CROSS_COMPILE_PREFIX="aarch64-linux-gnu-"
     CROSS_SYSROOT="/sysroot/arm64"
     ;;
-riscv64)
+linux-riscv64)
     CROSS_COMPILE_PREFIX="riscv64-linux-gnu-"
     CROSS_SYSROOT="/sysroot/riscv64"
     ;;
 *)
-    echo "invalid ARCH: choices are x86_64, aarch64 or riscv64" >&2
+    echo "invalid host: choices are linux-x86_64, linux-aarch64 or linux-riscv64 (got $HOST)" >&2
     exit 1
     ;;
 esac
@@ -190,9 +190,9 @@ fi
 
 pushd "$INSTALL_ROOT"
     "$BUILD_USER" && \
-    tar --zstd -cvf "/out/qemu-user-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP.linux-$ARCH.tar.zst" \
+    tar --zstd -cvf "/out/qemu-user-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP.$HOST.tar.zst" \
         "qemu-user-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP"
     "$BUILD_SYSTEM" && \
-    tar --zstd -cvf "/out/qemu-system-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP.linux-$ARCH.tar.zst" \
+    tar --zstd -cvf "/out/qemu-system-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP.$HOST.tar.zst" \
         "qemu-system-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP"
 popd
