@@ -95,8 +95,8 @@ else
 fi
 
 INSTALL_ROOT="$TMP"/prefix
-INSTALL_ROOT_USER="$INSTALL_ROOT/qemu-user-riscv-$build_flavor-$PV.ruyi-$RUYI_DATESTAMP"
-INSTALL_ROOT_SYSTEM="$INSTALL_ROOT/qemu-system-riscv-$build_flavor-$PV.ruyi-$RUYI_DATESTAMP"
+INSTALL_ROOT_USER="$INSTALL_ROOT/qemu-user-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP"
+INSTALL_ROOT_SYSTEM="$INSTALL_ROOT/qemu-system-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP"
 
 COMMON_CONFIG_ARGS=(
     --disable-docs
@@ -190,9 +190,9 @@ fi
 
 pushd "$INSTALL_ROOT"
     "$BUILD_USER" && \
-    tar --zstd -cvf "/out/qemu-user-riscv-$build_flavor-$PV.ruyi-$RUYI_DATESTAMP.linux-$ARCH.tar.zst" \
-        "qemu-user-riscv-$build_flavor-$PV.ruyi-$RUYI_DATESTAMP"
+    tar --zstd -cvf "/out/qemu-user-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP.linux-$ARCH.tar.zst" \
+        "qemu-user-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP"
     "$BUILD_SYSTEM" && \
-    tar --zstd -cvf "/out/qemu-system-riscv-$build_flavor-$PV.ruyi-$RUYI_DATESTAMP.linux-$ARCH.tar.zst" \
-        "qemu-system-riscv-$build_flavor-$PV.ruyi-$RUYI_DATESTAMP"
+    tar --zstd -cvf "/out/qemu-system-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP.linux-$ARCH.tar.zst" \
+        "qemu-system-riscv-$build_flavor-$PV-ruyi.$RUYI_DATESTAMP"
 popd

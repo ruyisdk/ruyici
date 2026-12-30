@@ -59,7 +59,7 @@ def llvm_invocation(
 
     Artifact glob is derived from ``arch``:
 
-    ``{P}.ruyi-{RUYI_DATESTAMP}.linux-{arch}.tar.zst``
+    ``{P}-ruyi.{RUYI_DATESTAMP}.linux-{arch}.tar.zst``
     """
 
     if arch not in ("x86_64", "aarch64", "riscv64"):
@@ -86,7 +86,7 @@ def llvm_invocation(
     if src_tarball:
         mounts_ro.append((src_tarball, "/tmp/src.tar.xz"))
 
-    artifact_glob = "%s.ruyi-%s.linux-%s.tar.zst" % (
+    artifact_glob = "%s-ruyi.%s.linux-%s.tar.zst" % (
         config["P"],
         config["RUYI_DATESTAMP"],
         arch,
