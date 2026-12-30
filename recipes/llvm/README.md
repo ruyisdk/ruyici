@@ -9,11 +9,11 @@ Recipes for LLVM/Clang toolchains, one `.star` per datestamp
 ```sh
 ruyi admin build-package recipes/llvm/upstream-20250915.star
 ruyi admin build-package recipes/llvm/upstream-20250915.star \
-    -v src=/path/to/llvm-project-21.1.1.src.tar.xz -n riscv64
+    -v src=/path/to/llvm-project-21.1.1.src.tar.xz -n linux-riscv64
 ```
 
-Each recipe schedules one build per host arch: `x86_64`, `aarch64`,
-`riscv64`.
+Each recipe schedules one build per host: `linux-x86_64`,
+`linux-aarch64`, `linux-riscv64`.
 
 Newer recipes resolve sources from the RuyiSDK package repository, so no
 `src` override is needed:

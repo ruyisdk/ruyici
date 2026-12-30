@@ -9,9 +9,11 @@
 #     _CONFIG = { ... }
 #     schedule_builds(RUYI, llvm_build(_CONFIG))
 #
-# ``llvm_build`` returns a ``{arch: build_function}`` dict from the
-# inline config dict.  The stub is responsible for scheduling the
-# builds -- the backbone is a pure helper with no side effects.
+# ``llvm_build`` returns a ``{host: build_function}`` dict from the
+# inline config dict.  One build is scheduled per supported host (an
+# ``<os>-<arch>`` combination such as ``linux-riscv64``), named after
+# the host.  The stub is responsible for scheduling the builds -- the
+# backbone is a pure helper with no side effects.
 #
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
@@ -26,17 +28,28 @@ load("ruyi-build://lib/docker.star", "docker_run")
 load("ruyi-build://lib/images.star", "pkgbuilder_image_tag")
 load("ruyi-build://lib/paths.star", "repo_host_path")
 
-_HOSTS = ["x86_64", "aarch64", "riscv64"]
+# Per-host build characteristics. ``host`` is the canonical Ruyi
+# ``<os>-<arch>`` combination; currently only Linux hosts are supported,
+# all of which build in the unified container on the amd64 CI box.
+_HOSTS = {
+    "linux-x86_64": {"os": "linux", "arch": "x86_64"},
+    "linux-aarch64": {"os": "linux", "arch": "aarch64"},
+    "linux-riscv64": {"os": "linux", "arch": "riscv64"},
+}
+_DEFAULT_HOSTS = ["linux-x86_64", "linux-aarch64", "linux-riscv64"]
 
 
 def llvm_invocation(
         ctx,
         config,
-        arch,
+        host,
         src_tarball = None,
         sources = (),
         builder_tag = None):
-    """Plan a ``ruyi-build-llvm-inner`` run.
+    """Plan a ``ruyi-build-llvm-inner`` run for ``host``.
+
+    ``host`` is a canonical Ruyi ``<os>-<arch>`` host such as
+    ``linux-riscv64``.
 
     Mirrors the mount set of the legacy ``ruyi-build-llvm`` wrapper:
     ``out`` and ``work`` (rw), the inner script and the optional source
@@ -57,13 +70,18 @@ def llvm_invocation(
     build; the caller is expected to also pass the resolved tarball path
     as ``src_tarball`` so it gets mounted at ``/tmp/src.tar.xz``.
 
-    Artifact glob is derived from ``arch``:
+    Artifact glob is derived from ``host``:
 
-    ``{P}-ruyi.{RUYI_DATESTAMP}.linux-{arch}.tar.zst``
+    ``{P}-ruyi.{RUYI_DATESTAMP}.{host}.tar.zst``
     """
 
-    if arch not in ("x86_64", "aarch64", "riscv64"):
-        fail("llvm_invocation: arch must be one of x86_64/aarch64/riscv64 (got %r)" % arch)
+    if host not in _HOSTS:
+        fail(
+            "llvm_invocation: unknown host %r (known: %s)" %
+            (host, ", ".join(sorted(_HOSTS))),
+        )
+    host_spec = _HOSTS[host]
+    arch = host_spec["arch"]
 
     _required = [
         "P",
@@ -86,10 +104,10 @@ def llvm_invocation(
     if src_tarball:
         mounts_ro.append((src_tarball, "/tmp/src.tar.xz"))
 
-    artifact_glob = "%s-ruyi.%s.linux-%s.tar.zst" % (
+    artifact_glob = "%s-ruyi.%s.%s.tar.zst" % (
         config["P"],
         config["RUYI_DATESTAMP"],
-        arch,
+        host,
     )
 
     return ctx.subprocess(
@@ -115,7 +133,7 @@ def llvm_invocation(
 
 
 def llvm_build(data, source_atom = None, hosts = None):
-    """Return a ``{arch: build_function}`` dict for an llvm build.
+    """Return a ``{host: build_function}`` dict for an llvm build.
 
     ``data`` is the inline config dict defined by the stub.  Expected
     keys match the ``llvm_invocation`` required config: ``P``, ``PV``,
@@ -133,13 +151,20 @@ def llvm_build(data, source_atom = None, hosts = None):
       verified beforehand;
     * otherwise the inner script falls back to downloading ``SRC_URI``.
 
-    ``hosts`` defaults to x86_64, aarch64 and riscv64.
+    ``hosts`` defaults to the supported Linux hosts:
+    ``linux-x86_64``, ``linux-aarch64`` and ``linux-riscv64``.
     """
     if hosts == None:
-        hosts = list(_HOSTS)
+        hosts = list(_DEFAULT_HOSTS)
 
     builds = {}
     for h in hosts:
+        if h not in _HOSTS:
+            fail(
+                "llvm_build: unknown host %r (known: %s)" %
+                (h, ", ".join(sorted(_HOSTS))),
+            )
+
         def _make_build(_host = h):
             def build(ctx):
                 builder_tag = ctx.var("builder_tag", default = "")
@@ -160,7 +185,7 @@ def llvm_build(data, source_atom = None, hosts = None):
                 return llvm_invocation(
                     ctx,
                     config = data,
-                    arch = _host,
+                    host = _host,
                     src_tarball = src_tarball,
                     sources = sources,
                     builder_tag = builder_tag,
