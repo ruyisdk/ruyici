@@ -2,7 +2,7 @@
 
 set -e
 
-# usage: ruyi-build-llvm-inner <config|""> <arch>
+# usage: ruyi-build-llvm-inner <config|""> [host]
 #
 # If <config> is a non-empty path to an existing file, it is sourced for
 # backward compatibility with the legacy ruyi-build-llvm wrapper. The
@@ -15,7 +15,7 @@ set -e
 # CLANG_VENDOR, CLANG_REPOSITORY_STRING, and BUG_REPORT_URL may also be
 # set through either mechanism.
 CONFIG_FILE="$1"
-ARCH="${2:-x86_64}"
+HOST="${2:-linux-x86_64}"
 
 if [[ -n "$CONFIG_FILE" && -f "$CONFIG_FILE" ]]; then
     # e.g.
@@ -58,8 +58,8 @@ HOST_STATIC_LIB_ROOT="/usr/lib/x86_64-linux-gnu"
 CFLAGS="-O2 -pipe -fPIC -Wno-error"
 CXXFLAGS="$CFLAGS"
 CMAKE_EXTRA_ARGS=()
-case "$ARCH" in
-    x86_64)
+case "$HOST" in
+    linux-x86_64)
         HOST_EXTRA_LIB_ROOT="$HOST_STATIC_LIB_ROOT"
         CMAKE_EXTRA_ARGS+=(
             -DCMAKE_C_COMPILER="clang"
@@ -78,7 +78,7 @@ case "$ARCH" in
         )
         ;;
 
-    aarch64)
+    linux-aarch64)
         # NB: the sysroot directory in the unified image follows the
         # docker platform naming (arm64), not the ruyi-canonical arch.
         sysroot_dir=/sysroot/arm64
@@ -109,7 +109,7 @@ EOF
         unset sysroot_dir triple
         ;;
 
-    riscv64)
+    linux-riscv64)
         sysroot_dir=/sysroot/riscv64
         export QEMU_LD_PREFIX="$sysroot_dir"
         triple=riscv64-linux-gnu
@@ -142,6 +142,10 @@ EOF
             -DLLVM_HOST_TRIPLE="$triple"
         )
         unset common_ldflags sysroot_dir triple
+        ;;
+    *)
+        echo "ruyi-build-llvm-inner: invalid host: choices are linux-x86_64, linux-aarch64 or linux-riscv64 (got $HOST)" >&2
+        exit 1
         ;;
 esac
 
@@ -222,5 +226,5 @@ pushd "$TMP/build"
 popd
 
 pushd "$INSTALL_ROOT"/..
-    tar --zstd -cvf /out/"$P"-ruyi."$RUYI_DATESTAMP".linux-"$ARCH".tar.zst "./$P"
+    tar --zstd -cvf /out/"$P"-ruyi."$RUYI_DATESTAMP"."$HOST".tar.zst "./$P"
 popd
