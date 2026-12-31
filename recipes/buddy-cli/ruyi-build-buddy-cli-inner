@@ -1,0 +1,89 @@
+#!/bin/bash
+set -eu
+
+ARCH="${1:-x86_64}"
+
+: "${P:=buddy-cli-0.1.11}"
+: "${PV:=0.1.11-ruyi.20261206}"
+: "${RUYI_DATESTAMP:=20261206}"
+: "${SOURCE_EPOCH:=2026-12-06T16:50:35Z}"
+: "${UPSTREAM_VERSION:=0.1.11}"
+: "${SRC_URI:=}"
+: "${SRC_SIZE:=}"
+: "${SRC_SHA256:=}"
+: "${SRC_FILE:=/tmp/buddy-cli-upstream}"
+
+case "$ARCH" in
+x86_64|riscv64)
+    ;;
+*)
+    echo "invalid ARCH: choices are x86_64 or riscv64 (got $ARCH)" >&2
+    exit 1
+    ;;
+esac
+
+if [[ -z "$SRC_URI" ]]; then
+    echo "SRC_URI is unset" >&2
+    exit 1
+fi
+
+echo "P              $P"
+echo "PV             $PV"
+echo "ARCH           $ARCH"
+echo "DATESTAMP      $RUYI_DATESTAMP"
+echo "SOURCE_EPOCH   $SOURCE_EPOCH"
+echo "UPSTREAM       $UPSTREAM_VERSION"
+echo "SRC_URI        $SRC_URI"
+echo "SRC_SIZE       $SRC_SIZE"
+echo "SRC_SHA256     $SRC_SHA256"
+
+rm -f "$SRC_FILE"
+wget -O "$SRC_FILE" "$SRC_URI"
+
+actual_size="$(stat -c %s "$SRC_FILE")"
+if [[ -n "$SRC_SIZE" && "$actual_size" != "$SRC_SIZE" ]]; then
+    echo "size mismatch for $SRC_FILE: got $actual_size, expected $SRC_SIZE" >&2
+    exit 1
+fi
+if [[ -n "$SRC_SHA256" ]]; then
+    echo "$SRC_SHA256  $SRC_FILE" | sha256sum -c -
+fi
+
+reproducible_tar() {
+    local args=(
+        --sort=name
+        --format=posix
+        --pax-option='exthdr.name=%d/PaxHeaders/%f'
+        --pax-option='delete=atime,delete=ctime'
+        --clamp-mtime
+        --mtime="$SOURCE_EPOCH"
+        --numeric-owner
+        --owner=0
+        --group=0
+        "$@"
+    )
+
+    LC_ALL=C tar "${args[@]}"
+}
+
+reproducible_zstd() {
+    zstd -q -f -19 -T1 "$@"
+}
+
+out_name="buddy-cli-$PV"
+out_tmpdir="/tmp/out/$out_name"
+rm -rf /tmp/out
+mkdir -p "$out_tmpdir/bin"
+cp "$SRC_FILE" "$out_tmpdir/bin/buddy-cli"
+chmod 0755 "$out_tmpdir/bin/buddy-cli"
+touch -md "$SOURCE_EPOCH" \
+    "$out_tmpdir" \
+    "$out_tmpdir/bin" \
+    "$out_tmpdir/bin/buddy-cli"
+
+pushd /tmp/out
+    reproducible_tar -cf - "$out_name" \
+        | reproducible_zstd -o "/out/$out_name.linux-$ARCH.tar.zst"
+popd
+
+rm -rf /tmp/out

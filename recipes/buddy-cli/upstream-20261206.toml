@@ -1,0 +1,24 @@
+# Build metadata for buddy-cli upstream release v0.1.11.
+#
+# Upstream release tag release/v0.1.11 resolves to commit
+# a10fd4d4be34a49c89d5cbf52f158c7284cbac0d, committed 2026-12-06T16:50:35Z.
+# The RuyiSDK datestamp and SOURCE_EPOCH are derived from that commit date.
+# The inner script downloads the upstream binary directly and repacks it into
+# Ruyi's reproducible tarball conventions.
+
+P = "buddy-cli-0.1.11"
+PV = "0.1.11-ruyi.20261206"
+RUYI_DATESTAMP = "20261206"
+SOURCE_EPOCH = "2026-12-06T16:50:35Z"
+UPSTREAM_VERSION = "0.1.11"
+UPSTREAM_COMMIT = "a10fd4d4be34a49c89d5cbf52f158c7284cbac0d"
+
+[x86_64]
+source_url = "https://github.com/buddy-compiler/buddy-mlir/releases/download/release/v0.1.11/buddy-cli-0.1.11.x86_64"
+source_size = 759592
+source_sha256 = "7619e0b41a9664ec07b3d920021606075ff38cf24b37edcfad3e4b575283fab0"
+
+[riscv64]
+source_url = "https://github.com/buddy-compiler/buddy-mlir/releases/download/release/v0.1.11/buddy-cli-0.1.11.riscv64"
+source_size = 436952
+source_sha256 = "b53222a056bf5b2635455083c999a133fb3289862501d8af9a537706af618fae"
