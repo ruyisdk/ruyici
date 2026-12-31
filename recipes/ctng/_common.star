@@ -50,12 +50,17 @@ def ctng_invocation(
         builder_tag = None,
         containerize = True,
         build_volume = "",
+        work_dir = "",
         debug = False):
     """Plan a ``ruyi-build-ctng-inner`` run for one defconfig.
 
     Mirrors the mount set of the legacy ``ruyi-build-ctng`` wrapper:
-    ``out``, ``prefix``, ``src``, ``work`` (rw) and ``toolchain-patches``
-    plus the inner script and the defconfig (ro).
+    ``out``, ``prefix`` and ``src`` (rw), ``toolchain-patches`` (ro), plus
+    the inner script and the defconfig (ro). ``/work`` is an ephemeral
+    container tmpfs by default; when ``work_dir`` is non-empty (an absolute
+    host path that should already exist), it is bind-mounted rw at
+    ``/work`` instead. The build log is exported to
+    ``/out/logs/<build-id>.build.log.zst``.
 
     ``artifact_globs`` is a list of glob patterns (evaluated under the
     project's ``output_dir``) identifying the tarballs produced by this
@@ -84,6 +89,19 @@ def ctng_invocation(
     If ``debug`` is true, ``CT_DEBUG_CT`` and ``CT_DEBUG_CT_SAVE_STEPS``
     are appended to the rendered defconfig.
     """
+
+    if work_dir and not work_dir.startswith("/"):
+        fail(
+            "ctng_invocation: work_dir must be an absolute host path "
+            + "(got %r)" % work_dir,
+        )
+
+    if tarball_name:
+        log_name = "%s-%s.%s" % (tarball_name, datestamp, host_suffix)
+    else:
+        log_name = defconfig_path.split("/")[-1]
+        if host_suffix:
+            log_name = "%s.%s" % (log_name, host_suffix)
 
     env = {}
     if host_triplet:
@@ -124,15 +142,20 @@ def ctng_invocation(
 
     image = builder_tag if builder_tag else pkgbuilder_image_tag("unified", "amd64")
 
+    env["CTNG_LOG_PATH"] = "/out/logs/%s.build.log.zst" % log_name
+
+    mounts_rw = [
+        (repo_host_path(ctx, "out"), "/out"),
+        (repo_host_path(ctx, "prefix"), "/opt/ruyi"),
+        (repo_host_path(ctx, "src"), "/src"),
+    ]
+    if work_dir:
+        mounts_rw.append((work_dir, "/work"))
+
     return ctx.subprocess(
         argv = docker_run(
             image = image,
-            mounts_rw = [
-                (repo_host_path(ctx, "out"), "/out"),
-                (repo_host_path(ctx, "prefix"), "/opt/ruyi"),
-                (repo_host_path(ctx, "src"), "/src"),
-                (repo_host_path(ctx, "work"), "/work"),
-            ],
+            mounts_rw = mounts_rw,
             mounts_ro = [
                 (repo_host_path(ctx, "toolchain-patches"), "/patches"),
                 (
@@ -141,6 +164,7 @@ def ctng_invocation(
                 ),
                 (defconfig_path, "/tmp/seed.defconfig"),
             ],
+            tmpfs = [] if work_dir else ["/work"],
             env = env,
             argv = ["ruyi-build-ctng-inner", "/tmp/seed.defconfig"],
         ),
@@ -191,6 +215,9 @@ def ctng_toolchain(data, hosts = None):
     * ``builder_tag`` — container image override (Linux hosts)
     * ``build_volume`` — case-sensitive build volume path (macOS hosts,
       default ``/Volumes/RuyiSDKBuild``)
+    * ``work_dir`` — optional absolute host directory bind-mounted at
+      ``/work`` (Linux hosts; must already exist). Defaults to an
+      ephemeral container tmpfs.
     * ``ctng_debug`` — if set to a non-empty value other than ``"0"``,
       enable ``CT_DEBUG_CT`` and ``CT_DEBUG_CT_SAVE_STEPS``
     """
@@ -227,6 +254,7 @@ def ctng_toolchain(data, hosts = None):
                     builder_tag = builder_tag if builder_tag else None,
                     containerize = _spec["container"],
                     build_volume = ctx.var("build_volume", default = "/Volumes/RuyiSDKBuild"),
+                    work_dir = ctx.var("work_dir", default = ""),
                     debug = ctx.var("ctng_debug", default = "") not in ("", "0"),
                 )
 

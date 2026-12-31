@@ -54,5 +54,6 @@ ct-ng, the GNU userland) is non-trivial; see
 | `builder_tag` | unified image | all | container image override |
 | `ctng_debug` | unset | all | if non-empty and not `0`, enable `CT_DEBUG_CT` and `CT_DEBUG_CT_SAVE_STEPS` |
 | `build_volume` | `/Volumes/RuyiSDKBuild` | macOS hosts | case-sensitive build volume path |
+| `work_dir` | unset | Linux hosts | absolute existing host directory bind-mounted at `/work` for persistent build state; default is an ephemeral container tmpfs |
 | `defconfig` | none | `adhoc.star` (required) | project-relative path to the defconfig to build |
 | `glob` | `*.tar.*` | `adhoc.star` | artifact glob used to collect the result tarball |

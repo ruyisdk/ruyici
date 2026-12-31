@@ -19,6 +19,9 @@
 #   * ``glob`` (optional, default ``*.tar.*``) — artifact glob used to
 #     collect the result tarball.
 #   * ``builder_tag`` (optional) — container image override.
+#   * ``work_dir`` (optional) — absolute host directory bind-mounted at
+#     ``/work`` for persistent build state; must already exist. Defaults to
+#     an ephemeral container tmpfs.
 #   * ``ctng_debug`` (optional) — if set to a non-empty value other than
 #     ``"0"``, enable ``CT_DEBUG_CT`` and ``CT_DEBUG_CT_SAVE_STEPS``.
 
@@ -38,6 +41,7 @@ def _build(ctx):
         defconfig_path = ctx.repo_path(defconfig),
         artifact_globs = [ctx.var("glob", default = "*.tar.*")],
         builder_tag = builder_tag if builder_tag else None,
+        work_dir = ctx.var("work_dir", default = ""),
         debug = ctx.var("ctng_debug", default = "") not in ("", "0"),
     )
 
