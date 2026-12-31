@@ -1,0 +1,10 @@
+--- a/gdb/solib-svr4.c	2026-05-10 22:32:31.000000000 +0800
++++ b/gdb/solib-svr4.c	2026-12-31 09:01:53.000000000 +0800
+@@ -46,6 +46,7 @@
+ #include "probe.h"
+ 
+ #include <map>
++#include <unordered_map>
+ 
+ static void svr4_relocate_main_executable (void);
+ static void probes_table_remove_objfile_probes (struct objfile *objfile);
