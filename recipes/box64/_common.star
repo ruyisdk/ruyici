@@ -22,10 +22,9 @@ load("ruyi-build://lib/paths.star", "repo_host_path")
 
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
-# ``ctx.repo_path(...)``; this is important for directories such as
-# ``work/`` which are commonly symlinked to a tmpfs. Paths that genuinely
-# must live inside the project (the inner script) are passed in already
-# resolved by the recipe.
+# ``ctx.repo_path(...)``; this is important for host directories that are
+# commonly symlinked to a tmpfs. Paths that genuinely must live inside the
+# project (the inner script) are passed in already resolved by the recipe.
 
 _HOSTS = ["aarch64", "riscv64"]
 
@@ -40,8 +39,8 @@ def box64_invocation(
     """Plan a ``ruyi-build-box64-inner`` run.
 
     Mirrors the mount set of the legacy ``ruyi-build-box64`` wrapper:
-    ``out`` and ``work`` (rw), the inner script and the optional source
-    tarball (ro), and ``/tmp/mem`` as a real tmpfs.  Configuration that
+    ``out`` (rw), the inner script and the optional source tarball
+    (ro), and ``/tmp/mem`` as a real tmpfs.  Configuration that
     the legacy wrapper read from a sourced shell file is passed as
     environment variables instead; ``config`` is a dict of those
     variables and must carry at least:
@@ -99,7 +98,6 @@ def box64_invocation(
             image = image,
             mounts_rw = [
                 (repo_host_path(ctx, "out"), "/out"),
-                (repo_host_path(ctx, "work"), "/work"),
             ],
             mounts_ro = mounts_ro,
             tmpfs = ["/tmp/mem"],

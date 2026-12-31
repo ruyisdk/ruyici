@@ -22,10 +22,9 @@ load("ruyi-build://lib/paths.star", "repo_host_path")
 
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
-# ``ctx.repo_path(...)``; this is important for directories such as
-# ``work/`` which are commonly symlinked to a tmpfs. Paths that genuinely
-# must live inside the project (the inner script) are passed in already
-# resolved by the recipe.
+# ``ctx.repo_path(...)``; this is important for host directories that are
+# commonly symlinked to a tmpfs. Paths that genuinely must live inside the
+# project (the inner script) are passed in already resolved by the recipe.
 
 _HOSTS = ["riscv64"]
 
@@ -34,7 +33,7 @@ def dynamorio_invocation(ctx, config, arch, builder_tag = None):
     """Plan a ``ruyi-build-dynamorio-inner`` run.
 
     Mirrors the mount set of the legacy ``ruyi-build-dynamorio``
-    wrapper: ``out`` and ``work`` (rw), the inner script (ro). Uses
+    wrapper: ``out`` (rw), the inner script (ro). Uses
     ``--user root`` per the legacy wrapper (FIXME carried over).
     Configuration that the legacy wrapper hardcoded in the inner
     script is passed as environment variables; ``config`` is a dict
@@ -77,7 +76,6 @@ def dynamorio_invocation(ctx, config, arch, builder_tag = None):
             image = image,
             mounts_rw = [
                 (repo_host_path(ctx, "out"), "/out"),
-                (repo_host_path(ctx, "work"), "/work"),
             ],
             mounts_ro = [
                 (

@@ -22,10 +22,9 @@ load("ruyi-build://lib/paths.star", "repo_host_path")
 
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
-# ``ctx.repo_path(...)``; this is important for directories such as
-# ``work/`` which are commonly symlinked to a tmpfs. Paths that genuinely
-# must live inside the project (the inner script) are passed in already
-# resolved by the recipe.
+# ``ctx.repo_path(...)``; this is important for host directories that are
+# commonly symlinked to a tmpfs. Paths that genuinely must live inside the
+# project (the inner script) are passed in already resolved by the recipe.
 
 _HOSTS = ["aarch64", "riscv64", "x86_64"]
 
@@ -34,7 +33,7 @@ def wlink_invocation(ctx, config, arch, builder_tag = None):
     """Plan a ``ruyi-build-wlink-inner`` run.
 
     Mirrors the mount set of the legacy ``ruyi-build-wlink`` wrapper:
-    ``out`` and ``work`` (rw), the inner script (ro). Uses the
+    ``out`` (rw), the inner script (ro). Uses the
     ``rust-musl`` builder image instead of the ``unified`` one.
     Configuration that the legacy wrapper supplied as command-line
     arguments is passed as environment variables; ``config`` is a
@@ -75,7 +74,6 @@ def wlink_invocation(ctx, config, arch, builder_tag = None):
             image = image,
             mounts_rw = [
                 (repo_host_path(ctx, "out"), "/out"),
-                (repo_host_path(ctx, "work"), "/work"),
             ],
             mounts_ro = [
                 (
