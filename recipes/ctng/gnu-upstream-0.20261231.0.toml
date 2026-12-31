@@ -1,0 +1,15 @@
+defconfig = "recipes/ctng/gnu-upstream-0.20261231.0.defconfig.in"
+tarball_name = "gnu-upstream"
+datestamp = "20261231"
+
+[artifacts.linux-x86_64]
+globs = ["gnu-upstream-20261231.linux-x86_64.tar.*"]
+
+[artifacts.linux-aarch64]
+globs = ["gnu-upstream-20261231.linux-aarch64.tar.*"]
+
+[artifacts.linux-riscv64]
+globs = ["gnu-upstream-20261231.linux-riscv64.tar.*"]
+
+[artifacts.darwin-aarch64]
+globs = ["gnu-upstream-20261231.darwin-aarch64.tar.*"]
