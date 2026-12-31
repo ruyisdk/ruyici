@@ -30,7 +30,13 @@ load("ruyi-build://lib/paths.star", "repo_host_path")
 _HOSTS = ["aarch64", "riscv64"]
 
 
-def box64_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
+def box64_invocation(
+        ctx,
+        config,
+        arch,
+        src_tarball = None,
+        sources = (),
+        builder_tag = None):
     """Plan a ``ruyi-build-box64-inner`` run.
 
     Mirrors the mount set of the legacy ``ruyi-build-box64`` wrapper:
@@ -44,6 +50,11 @@ def box64_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
 
     Additional optional keys such as ``TAR_STRIP_COMPONENTS`` and
     ``USE_MEM`` may also be included and are passed through verbatim.
+
+    When ``sources`` is given it is forwarded to ``ctx.subprocess`` so
+    the runner fetches and verifies each declared source before the
+    build; the caller is expected to also pass the resolved tarball path
+    as ``src_tarball`` so it gets mounted at ``/tmp/src.tar.xz``.
 
     ``arch`` must be ``aarch64`` or ``riscv64`` (x86_64 is explicitly
     rejected -- box64 emulates x86_64, so building for the native host
@@ -100,16 +111,28 @@ def box64_invocation(ctx, config, arch, src_tarball = None, builder_tag = None):
         ),
         cwd = ctx.repo_root,
         produces = [ctx.artifact(glob = artifact_glob)],
+        sources = sources,
     )
 
 
-def box64_build(data, hosts = None):
+def box64_build(data, source_atom = None, hosts = None):
     """Return a ``{host: build_function}`` dict for a box64 build.
 
     ``data`` is the TOML-dict loaded by the stub.  Expected keys
     match the ``box64_invocation`` required config: ``P``, ``PV``,
     ``RUYI_DATESTAMP``, ``SRC_URI``.  ``TAR_STRIP_COMPONENTS`` and
     ``USE_MEM`` are optional.
+
+    The build source is resolved in this order:
+
+    * a local ``src`` user var, when given, names a tarball to mount
+      as-is (the override path for iterating on an unpublished tree);
+    * otherwise ``source_atom``, when given, is resolved by ruyi core
+      against the recipe's declared package index via
+      ``ctx.source(...)``, and the resolved tarball is both mounted for
+      the inner script and declared to the runner so it is fetched and
+      verified beforehand;
+    * otherwise the inner script falls back to downloading ``SRC_URI``.
 
     ``hosts`` defaults to aarch64 and riscv64 (x86_64 is rejected).
     """
@@ -121,13 +144,27 @@ def box64_build(data, hosts = None):
         def _make_build(_host = h):
             def build(ctx):
                 builder_tag = ctx.var("builder_tag", default = "")
-                src_tarball = ctx.var("src", default = "")
+                builder_tag = builder_tag if builder_tag else None
+
+                src_override = ctx.var("src", default = "")
+                if src_override:
+                    src_tarball = src_override
+                    sources = []
+                elif source_atom:
+                    src = ctx.source(source_atom)
+                    src_tarball = src.path
+                    sources = [src]
+                else:
+                    src_tarball = None
+                    sources = []
+
                 return box64_invocation(
                     ctx,
                     config = data,
                     arch = _host,
-                    src_tarball = src_tarball if src_tarball else None,
-                    builder_tag = builder_tag if builder_tag else None,
+                    src_tarball = src_tarball,
+                    sources = sources,
+                    builder_tag = builder_tag,
                 )
 
             return build

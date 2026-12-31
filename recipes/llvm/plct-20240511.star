@@ -17,4 +17,4 @@ _CONFIG = {
     "TAR_STRIP_COMPONENTS": "2",
 }
 
-schedule_builds(RUYI, llvm_build(_CONFIG))
+schedule_builds(RUYI, llvm_build(_CONFIG, source_atom = "source/llvm-plct(==17.0.6-ruyi.20240511)"))

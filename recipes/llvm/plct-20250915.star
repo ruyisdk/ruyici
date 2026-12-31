@@ -25,4 +25,4 @@ _CONFIG = {
     "BUG_REPORT_URL": "https://github.com/ruyisdk/llvm-project/issues",
 }
 
-schedule_builds(RUYI, llvm_build(_CONFIG))
+schedule_builds(RUYI, llvm_build(_CONFIG, source_atom = "source/llvm-plct(==21.1.0-ruyi.20250915)"))

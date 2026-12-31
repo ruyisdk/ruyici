@@ -15,8 +15,8 @@ ruyi admin build-package recipes/llvm/upstream-20250915.star \
 Each recipe schedules one build per host: `linux-x86_64`,
 `linux-aarch64`, `linux-riscv64`.
 
-Newer recipes resolve sources from the RuyiSDK package repository, so no
-`src` override is needed:
+Recipes whose source archive is declared in the pinned package index
+resolve their source by atom, so no `src` override is needed:
 
 ```sh
 ruyi admin build-package recipes/llvm/ruyisdk-20261228.star
