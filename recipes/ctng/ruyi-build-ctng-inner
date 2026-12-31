@@ -6,6 +6,16 @@ set -e
 
 export CT_PREFIX=/opt/ruyi
 
+export_build_log() {
+    local rc=$?
+    if [[ -n "${CTNG_LOG_PATH-}" && -f /work/build.log ]]; then
+        mkdir -p "${CTNG_LOG_PATH%/*}" || true
+        zstd -q -f -T0 -o "$CTNG_LOG_PATH" /work/build.log || true
+    fi
+    exit "$rc"
+}
+trap export_build_log EXIT
+
 cd /work
 
 if [[ -n "${CTNG_HOST_TRIPLET-}" || -n "${CTNG_TARBALL_NAME-}" || -n "${CTNG_DEBUG-}" ]]; then
@@ -36,4 +46,4 @@ if [[ -n "${CTNG_HOST_TRIPLET-}" || -n "${CTNG_TARBALL_NAME-}" || -n "${CTNG_DEB
 fi
 
 ct-ng defconfig DEFCONFIG="$1"
-exec schedtool -D -n 5 -e ct-ng build
+schedtool -D -n 5 -e ct-ng build
