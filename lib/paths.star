@@ -4,9 +4,9 @@
 # path outside the project tree. That is correct for inputs that must
 # come from inside the repo (config files, the inner scripts), but too
 # strict for bind-mount host paths where the user may have symlinked a
-# directory such as ``work/`` to somewhere on a tmpfs. For those we just
-# want ``$REPO_ROOT/<rel>`` as a string, handing docker whatever the
-# user has arranged on disk.
+# directory to somewhere on a tmpfs. For those we just want
+# ``$REPO_ROOT/<rel>`` as a string, handing docker whatever the user has
+# arranged on disk.
 
 def repo_host_path(ctx, rel):
     """Return ``<repo_root>/<rel>`` without realpath resolution.

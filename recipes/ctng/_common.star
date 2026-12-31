@@ -22,10 +22,10 @@ load("ruyi-build://lib/paths.star", "repo_host_path")
 
 # Host paths are deliberately assembled from ``ctx.repo_root`` as plain
 # strings (via ``repo_host_path``) rather than realpath-resolved through
-# ``ctx.repo_path(...)``; this is important for directories such as
-# ``work/`` which are commonly symlinked to a tmpfs. Paths that genuinely
-# must live inside the project (the inner scripts and config files) are
-# passed in already resolved by the recipe.
+# ``ctx.repo_path(...)``; this is important for host directories that are
+# commonly symlinked to a tmpfs. Paths that genuinely must live inside the
+# project (the inner scripts and config files) are passed in already
+# resolved by the recipe.
 
 # Gitignore-style paths to keep out of the ABI scan of ct-ng result
 # tarballs. The target sysroot and the split debug tree are not part of
