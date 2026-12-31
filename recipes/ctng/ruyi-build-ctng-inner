@@ -17,6 +17,7 @@ export_build_log() {
 trap export_build_log EXIT
 
 cd /work
+rm -f build.log
 
 if [[ -n "${CTNG_HOST_TRIPLET-}" || -n "${CTNG_TARBALL_NAME-}" || -n "${CTNG_DEBUG-}" ]]; then
     cp "$1" /tmp/rendered.defconfig
